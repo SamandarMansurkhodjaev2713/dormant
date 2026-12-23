@@ -1226,6 +1226,9 @@ select:focus-visible {
   margin: -6px -42px -60px 0;
   pointer-events: none;
 }
+.chosen + .field {
+  max-width: calc(100% - clamp(108px, 15vw - 42px, 194px));
+}
 .demo {
   font:
     italic 21px/1.4 Flora,
@@ -1259,6 +1262,20 @@ select:focus-visible {
   justify-content: flex-end;
   padding-bottom: 60px;
   color: #eaf3ef;
+  max-width: calc(100% - var(--edge) * 2);
+}
+/* the near end of the left wall is out of the lamps' reach, and that is where the words stand */
+.aisle figure::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 74% 62% at 16% 104%,
+    #10191a 0 44%,
+    #10191ad9 58%,
+    #10191a80 76%,
+    #10191a00
+  );
 }
 .facts {
   list-style: none;
@@ -1757,13 +1774,16 @@ select:focus-visible {
   .aisle {
     padding-top: 0;
   }
+  .aisle figure::after {
+    background: linear-gradient(0deg, #10191a 0 14%, #10191ad9 24%, #10191a00 46%);
+  }
   .care {
     flex-direction: column;
     padding-left: 0;
   }
   .care .words {
     width: auto;
-    padding: 110px var(--edge) 0;
+    padding: 96px var(--edge) 0;
   }
   .care .cabinet {
     position: relative;
@@ -1848,5 +1868,12 @@ select:focus-visible {
   *::after {
     transition-duration: 0.01s !important;
     transition-delay: 0s !important;
+  }
+}
+
+/* a finger has nothing to point with */
+@media (hover: none) {
+  .mouse {
+    display: none;
   }
 }

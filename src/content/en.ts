@@ -114,7 +114,7 @@ export const en = {
   catalogue: {
     doc: 'Twelve seeds. Dormant',
     title: 'Twelve seeds, all at one scale.',
-    text: 'The bean really is that much bigger than the bellflower. Point at a seed to bring it under the lens. Open one, and the sheet grows that plant instead.',
+    text: 'The bean really is that much bigger than the bellflower. <span class="mouse">Point at a seed to bring it under the lens. </span>Open one, and the sheet grows that plant instead.',
     free: 'Free',
     kept: 'Kept by {by}',
     waking: 'Being woken for {by}',
