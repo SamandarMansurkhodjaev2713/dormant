@@ -57,7 +57,10 @@ function lay(over: Node, under: Node): void {
   });
 }
 
-/** Lifts the old words off the sheet as gummed labels, the new ones are already underneath. */
+/**
+ * Lifts the old words off the sheet as gummed labels, the new ones are already underneath.
+ * A label never fades: it turns until its edge is all there is to see.
+ */
 function peel(): (() => void)[] {
   const H = innerHeight;
   const blocks = all(
@@ -95,16 +98,14 @@ function peel(): (() => void)[] {
         const side = i % 2 ? 1 : -1;
         l.animate(
           [
-            { transform: 'perspective(1500px) rotate3d(.5,-.8,.1,0deg)', opacity: 1 },
+            { transform: 'perspective(1500px) rotate3d(.5,-.8,.1,0deg)' },
             {
               transform: `perspective(1500px) translate3d(0,-4px,10px) rotate3d(.5,${-0.8 * side},.1,28deg)`,
-              opacity: 1,
               offset: 0.42,
               easing: 'cubic-bezier(.4,0,.8,.5)',
             },
             {
-              transform: `perspective(1500px) translate3d(${20 * side}px,90px,20px) rotate3d(.6,${-0.7 * side},.2,62deg)`,
-              opacity: 0,
+              transform: `perspective(1500px) translate3d(${20 * side}px,60px,0) rotate3d(.6,${-0.8 * side},0,91deg)`,
             },
           ],
           { duration: 560, delay: i * 26, easing: 'cubic-bezier(.35,0,.6,1)', fill: 'both' },

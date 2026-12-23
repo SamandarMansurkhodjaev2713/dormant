@@ -171,7 +171,7 @@ export function soil(s: Sheet, ground: number, tip: Point): void {
     thread(s, x, y, a, 17, 3);
 
   // a worm in its own tunnel
-  const tunnel = sweep(47, -45, 3.62, 47, -0.98, 34);
+  const tunnel = sweep(43, -45, 3.62, 47, -0.98, 34);
   const wall = (side: number): Point[] =>
     tunnel.map((p, i) => {
       const q = tunnel[Math.min(33, i + 1)] ?? p;

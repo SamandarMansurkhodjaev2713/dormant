@@ -75,7 +75,7 @@ export class Stage {
     uPigment: { value: new Color() },
     uCot: { value: new Vector2() },
     /** Where the green is tried on a leaf, and how far the dab reaches. */
-    uTrial: { value: new Vector3() },
+    uTrial: { value: new Vector4() },
     uTip: { value: new Vector2() },
     uQuiet: { value: new Vector4() },
     uHush: { value: 0 },
@@ -167,9 +167,10 @@ export class Stage {
     const { leaf, leafWidth, leafAngle, tip } = drawing.marks;
     this.u.uTip.value.set(...tip);
     this.u.uTrial.value.set(
-      leaf[0] + Math.cos(leafAngle) * leafWidth * 0.62,
-      leaf[1] + Math.sin(leafAngle) * leafWidth * 0.62,
-      leafWidth * 0.62,
+      leaf[0] + Math.cos(leafAngle) * leafWidth * 0.5,
+      leaf[1] + Math.sin(leafAngle) * leafWidth * 0.5,
+      leafWidth * 0.56,
+      leafAngle,
     );
     // raw shaders work in display values, so the pigment is not converted
     this.u.uPigment.value.setStyle(a.pigment, 'srgb-linear');
@@ -351,9 +352,11 @@ export class Stage {
       words.h * scale,
     );
     if (uHush.value < 0.02 || reduced) uQuiet.value.copy(next);
-    const to =
-      words.on && Math.abs(uQuiet.value.y - next.y) + Math.abs(uQuiet.value.x - next.x) < 6 ? 1 : 0;
-    uHush.value = reduced ? to : uHush.value + (to - uHush.value) * (1 - Math.exp(-step * 9));
+    // in the same column the room only changes its height, elsewhere it closes first
+    const same = words.on && Math.abs(uQuiet.value.x - next.x) < 6 * scale;
+    if (same) uQuiet.value.lerp(next, 1 - Math.exp(-step * 14));
+    const to = same ? 1 : 0;
+    uHush.value = reduced ? to : uHush.value + (to - uHush.value) * (1 - Math.exp(-step * 18));
   }
 
   private lift(): number {

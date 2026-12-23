@@ -114,12 +114,15 @@ export class Home {
     // the first act starts in the middle of its hold: nothing to arrive from
     this.input.time = i + local;
     // the first root is written about once the wash has reached the words
-    const from = i === 1 ? (this.screen.w < 760 ? 0.4 : 0.56) : 0.16;
-    const on = local > from && local < 0.86 ? i : i === 0 && local <= 0.16 ? 0 : -1;
+    const from = i === 0 ? 0 : i === 1 ? (this.screen.w < 760 ? 0.36 : 0.45) : 0.1;
+    // the last words leave before their line runs into the name at the top
+    const till = i === 0 ? 2 : i === this.acts.length - 1 ? 0.78 : 0.9;
+    const on = local >= from && local < till ? i : i === 1 && local < 0.24 ? 0 : -1;
+    this.acts[0]?.classList.toggle('late', i > 0 || local > 0.8);
     // the page corners sit on the wash for a while
     document.documentElement.classList.toggle(
       'deep',
-      (this.input.time > 1.45 && this.input.time < 3) ||
+      (this.input.time > 1.36 && this.input.time < 3) ||
         (this.input.time > 5.98 && this.input.time < 6.98),
     );
     if (on !== this.shown) {
@@ -274,7 +277,8 @@ export class Home {
     for (const act of this.acts) {
       const day = Number(act.dataset.day);
       if (!day) continue;
-      const date = format.format(dateOf(first, day));
+      // a date is never broken over two lines
+      const date = format.format(dateOf(first, day)).replaceAll(' ', '\u00a0');
       act.classList.toggle('penned', day > inked);
       const line = act.querySelector('.when');
       if (line)

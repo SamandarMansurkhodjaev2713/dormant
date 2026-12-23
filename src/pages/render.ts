@@ -170,7 +170,7 @@ const catalogue = ({ t, root }: Context): string => {
     const state = put(a.state === 'free' ? c.free : a.state === 'kept' ? c.kept : c.waking, {
       by: a.keeper,
     });
-    return `<li style="--x:${x};--y:${y};--mm:${a.size}"><a href="./?no=${a.id}" data-id="${a.id}"><img src="${root}img/seed-${a.seed}.webp" width="640" height="640" alt="" loading="lazy" decoding="async"><span class="what"><i lang="la">${a.latin}</i><b>${s.name}</b><span>${s.place}, ${a.year}. <span class="state" data-live data-yours="${c.yours}">${state}</span></span><span class="note">${s.note}</span></span></a></li>`;
+    return `<li style="--x:${x};--y:${y};--mm:${a.size}"><a href="./?no=${a.id}" data-id="${a.id}"><img src="${root}img/seed-${a.seed}.webp" width="640" height="640" alt="" loading="lazy" decoding="async"><span class="what"><i lang="la">${a.latin}</i><b>${s.name}</b><span>${s.place}, ${a.year}</span><span><span class="state" data-live data-yours="${c.yours}">${state}</span></span><span class="note">${s.note}</span></span></a></li>`;
   }).join('')}</ul><p class="bar" aria-hidden="true"><i></i>${c.bar}</p></section>`;
 };
 

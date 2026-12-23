@@ -114,7 +114,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
           rail(v1),
           kind === Kind.Paper
             ? { from: start, to: start + span * 0.2, kind, flex, phase: azimuth }
-            : { from: start + span * 0.15, to: end + span * 0.1, kind, flex, phase: azimuth },
+            : { from: start + span * 0.15, to: end, kind, flex, phase: azimuth },
           [v0, v1],
         );
       }
@@ -219,16 +219,18 @@ function stamens(
     const m = { from: g.to - 1.4, to: g.to - 0.2, flex: 1.6 * k, phase: a };
     s.stroke(line, 0.2 * k, m, 0.6);
     const end = at(line, 1);
-    s.stroke(
-      [
-        [end[0] - 0.7 * k, end[1]],
-        [end[0], end[1] + 0.25 * k],
-        [end[0] + 0.7 * k, end[1]],
-      ],
-      0.8 * k,
-      m,
-      0.5,
-    );
+    // two pollen sacs side by side, each stamen holding them its own way
+    const way = r() * 3.14;
+    const [ox, oy] = [Math.cos(way) * k, Math.sin(way) * k];
+    for (const side of [-0.17, 0.17])
+      s.stroke(
+        [-0.5, -0.2, 0.15, 0.5].map(
+          (q) => [end[0] + ox * q - oy * side, end[1] + oy * q + ox * side] as Point,
+        ),
+        0.3 * k,
+        m,
+        0.35,
+      );
   }
 }
 

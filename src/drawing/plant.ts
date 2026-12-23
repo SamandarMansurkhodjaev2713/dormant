@@ -313,7 +313,7 @@ export function draw(a: Accession, pressed = false): Drawing {
   }
 
   // two side shoots: one flowers late, the other sets the seed we keep
-  let head: Point = [sx(H) + 22, H - 22];
+  let head: Point = [sx(H) - 22, H - 22];
   const late = nodes.filter((n) => n.day === 99);
   const [first, second] = late;
   if (!grass && first && second) {
@@ -324,8 +324,8 @@ export function draw(a: Accession, pressed = false): Drawing {
       leaf(s, a.leaf, p[0], p[1], 1.57 - side * 1.15, 25, { from: 96, to: 116 });
       return at(line, 1);
     };
-    head = shoot(first.x, first.y, 1, 62);
-    const other = shoot(second.x, second.y, -1, 46);
+    head = shoot(first.x, first.y, -1, 62);
+    const other = shoot(second.x, second.y, 1, 46);
     bud(s, a.flower, other[0], other[1], 0.7, 112, 129);
     flower(s, a.flower, other[0], other[1] + (a.flower === 'cockle' ? 9 : 3), 0.66, {
       from: 150,
@@ -334,7 +334,7 @@ export function draw(a: Accession, pressed = false): Drawing {
     });
   }
   capsule(s, a, head);
-  if (!pressed && !grass) petal(s, head[0] - 9, head[1] - 11, 2.5, 15);
+  if (!pressed && !grass) petal(s, head[0] + 9, head[1] - 11, 0.64, 15);
 
   drawStem();
   for (const f of later) f();
@@ -384,16 +384,20 @@ export function draw(a: Accession, pressed = false): Drawing {
 
 /** One petal of the finished flower, dry and curled, on its way down. */
 function petal(s: Sheet, x: number, y: number, angle: number, length: number): void {
-  const mid = sweep(x, y, angle, length, 0.9, 16);
+  const N = 36;
+  const mid = sweep(x, y, angle, length, 0.9, N);
   const rail = (side: number): Point[] =>
     mid.map((p, i) => {
-      const t = i / 16;
-      const b = mid[Math.min(16, i + 1)] ?? p;
+      const t = i / N;
+      // the far edge is round, and a little torn
+      const round = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.8) / 0.2) ** 2));
+      const b = mid[Math.min(N, i + 1)] ?? p;
       const o = mid[Math.max(0, i - 1)] ?? p;
       const l = Math.hypot(b[0] - o[0], b[1] - o[1]) || 1;
       const w =
-        length * (0.05 + 0.36 * Math.sin(Math.PI * 0.68 * t) ** 1.5) * (side > 0 ? 1 : 0.62) +
-        0.3 * Math.sin(t * 17 + side);
+        (length * (0.05 + 0.36 * Math.sin(Math.PI * 0.68 * t) ** 1.5) * (side > 0 ? 1 : 0.7) +
+          0.22 * Math.sin(t * 23 + side * 2)) *
+        round;
       return [p[0] - ((b[1] - o[1]) / l) * w * side, p[1] + ((b[0] - o[0]) / l) * w * side];
     });
   const [a, b] = [rail(1), rail(-1)];
@@ -403,14 +407,14 @@ function petal(s: Sheet, x: number, y: number, angle: number, length: number): v
     s.stroke(
       a.map((p, j) => {
         const q = b[j] ?? p;
-        const k = 0.5 + (i / 12 - 0.5) * (0.4 + 0.6 * (j / 16));
+        const k = 0.5 + (i / 12 - 0.5) * (0.4 + 0.6 * (j / N));
         return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] as Point;
       }),
       0.13,
       { from: 168, to: 170 },
       0.1,
     );
-  s.stroke([...a, ...[...b].reverse()], 0.26, { from: 166, to: 170 }, 0.5);
+  s.stroke([...a, ...[...b].reverse()], 0.16, { from: 166, to: 170 }, 0.5);
 }
 
 /** While nothing happens, somebody mixes the colour of the flower on the empty part of the sheet. */
@@ -420,17 +424,17 @@ function palette(s: Sheet, y: number): void {
     [15.5, 56.5, 2.3, 0.4],
     [7, 47, 3.4, 0.66],
     [16.5, 47.5, 4, 0.86],
-    [11.5, 36.5, 5.6, 1],
+    [12, 39.2, 5, 1],
   ] as const;
   dabs.forEach(([dx, dy, r, close], i) => s.dab(dx, y + dy, r, close, 60 + i * 1.3));
   const m = { from: 67, to: 68 };
   // the last one is right, and gets a tick
   s.stroke(
     [
-      [18.2, y + 35.6],
-      [19.3, y + 33.8],
-      [20.1, y + 34.8],
-      [22.6, y + 40],
+      [18.4, y + 38.2],
+      [19.5, y + 36.4],
+      [20.3, y + 37.4],
+      [22.8, y + 42.6],
     ],
     0.5,
     m,

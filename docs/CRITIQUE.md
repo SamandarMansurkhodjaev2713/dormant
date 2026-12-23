@@ -33,3 +33,30 @@ Every round was made on screenshots at 1440×900 and 390×844, not from memory o
 - **Botany.** Asked for a reason for each colour. Carmine marks the only part of a root that grows. The green on the planned leaf is somebody's trial. The dabs on day 69 are the flower's own pigment being mixed, wrong at first.
 - **Typography.** Returned: "Day N" stands in the same place at the same size ten times running. On day 9 the date leads, on day 69 the number takes half the height, on the flower it steps back.
 - **WebGL.** Returned: the head of the sheet cut the root hairs with a straight edge. Only the corner under the name is cleared now, and it fades.
+
+## Round 5. Close up
+
+- **Illustration.** Returned: stem hairs were four straight pieces each and broke in the lens, the bent stem had corners, and a stray frame hung beside the hook. Hairs have twice the points, the stem is sampled three times denser where it bends, and the shader no longer takes its hairs for seed leaves.
+- **Illustration.** Returned: one white gap between the bud and its stem. The stem now runs into the calyx.
+- **WebGL.** Returned: on a slow machine the whole sheet dropped to 0.6 of its size and the pen lines went soft. It never goes below one and a quarter pixels per point now.
+- **Art direction.** Returned: white holes in the painted petals. The paint was still spreading when the scene stopped. It is dry before the camera settles.
+- **Typography.** Returned: the lines under the headlines were thin and grey. They are 21 px, medium weight, and pencil notes are dark enough for 7 to 1.
+
+## Round 6. Pages behind the first one
+
+- **Product.** Returned: the letters page was a list and nothing else. It holds a pressed corn cockle, taped and labelled, with a letter lying across the corner of the sheet.
+- **Layout, phone.** Returned: the drawer said "Close the" and lost its last word. The label on a small card is one word.
+- **Layout.** Returned: on the vault page a seed pushed the whole page sideways and one paragraph stood in a column of single words. Rebuilt on twelve columns, and the seeds hang over the edge.
+- **Layout.** Returned: seeds lay in square grey boxes. Their shadows now end in a round pool.
+- **Motion.** Returned: every scene brought its words in by fading. Fading is gone, each scene lays them down along its own direction.
+
+## Round 7. The whole walk, frame by frame
+
+- **Composition.** Returned: "Day" and the headline jumped from the left side to the right and back for no reason. One line now runs through all eleven scenes: the day is written on it, the headline hangs from it, and every plant was framed again on the right of it.
+- **Layout.** Returned: at the end of day 9 the headline slid up into the name of the site. Words stay pinned until they have gone.
+- **Perception.** Returned: long stretches of scroll with a drawing and not a word. The words now arrive with the camera and leave with it, which leaves about a third of a screen between two scenes. The wash runs ahead of the lens for the same reason.
+- **Illustration.** Returned: the trial patch of green had a chewed edge and read as a broken mask. It is three strokes of a flat brush: loaded where they start, split into hairs where they run dry.
+- **Illustration.** Returned: on day 189 a flower was cut in half and a stem ran through the text. The shoot with the seed grows on the other side now, and the paint trials are gone by then.
+- **Typography.** Returned: the notes in italic were the hardest thing to read. They are 29 px in full ink, and a date never breaks over two lines.
+- **Motion.** Returned: labels of the old language faded over the new words and for a moment neither could be read. A label never fades now, it turns until only its edge is left.
+- **Layout, phone, Russian.** Returned: the menu card was cut by the edge of the screen.

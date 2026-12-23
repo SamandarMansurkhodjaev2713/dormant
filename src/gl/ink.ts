@@ -66,7 +66,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${PAPER}
-uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec3 uPigment; uniform vec3 uTrial; uniform vec2 uTip;
+uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec3 uPigment; uniform vec4 uTrial; uniform vec2 uTip;
 in vec2 vWorld; in float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat in int vKind;
 out vec4 o;
 float line(float x, float half_) { return 1. - smoothstep(half_ - .5, half_ + .5, abs(x)); }
@@ -77,15 +77,32 @@ float hatch(float x, float gap, float weight) {
   float w = gap * .5 * weight;
   return max(1. - smoothstep(w - .5, w + .5, p), f * (1. - smoothstep(w - .5, w + .5, q)));
 }
+// Three strokes of a flat brush side by side, in brush widths. Loaded where they start, and the hairs run dry one by one
+vec2 brush(vec2 p) {
+  float most = 0., coats = 0.;
+  for (int i = 0; i < 3; i++) {
+    float n = float(i), from = -1.25 + .34 * fract(n * .618 + .2), span = 2.5 - .75 * fract(n * .754 + .1);
+    vec2 q = p - vec2(from, (n - 1.) * .52 + .035 * sin(p.x * 2.3 + n * 2.));
+    float v = q.y / .32, hair = noise(vec2(q.y * 34., n * 9.)), fine = noise(vec2(q.y * 90., q.x * 1.1 + n * 5.));
+    float side = 1. - smoothstep(.94, 1.0, abs(v) + .05 * noise(vec2(q.x * 7., n * 3.)));
+    float head = smoothstep(0., .05, q.x - .20 * v * v - .05 * hair);
+    float end = span * (.80 + .24 * hair), tail = 1. - smoothstep(end - .05, end + .02, q.x);
+    float dry = smoothstep(span * .52, span, q.x);
+    float a = side * head * tail * (1. - smoothstep(-.12, .12, dry * .80 - fine));
+    most = max(most, a); coats += a * (1. + .5 * smoothstep(.72, .96, abs(v)) + .5 * (1. - smoothstep(0., .3, q.x - .2 * v * v)));
+  }
+  return vec2(most, coats);
+}
 // a plate is left unfinished where its caption goes
 float hush(vec2 px) {
   vec2 b = abs(px - uQuiet.xy) - uQuiet.zw;
   float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.), unit = uRes.y * .001;
-  float torn = (noise(px / unit * .013) - .5) * 70. + (noise(px / unit * .11) - .5) * 26.;
+  // lines stop short of the words by uneven amounts, and never run into them
+  float torn = -noise(px / unit * .013) * 46. - noise(px / unit * .11) * 20.;
   float room = uHush * (1. - smoothstep(8. * unit, 26. * unit, d + torn * unit));
   // and the corner where the name stands is left bare
   vec2 c = max(vec2(px.x, uRes.y - px.y) / unit - vec2(150., 44.), 0.);
-  float head = 1. - smoothstep(14., 74., length(c * vec2(.8, 1.)) + torn * .35);
+  float head = 1. - smoothstep(14., 74., length(c * vec2(.8, 1.)) + torn * .5 + 10.);
   return 1. - max(room * .96, head * .9);
 }
 void draw() {
@@ -108,9 +125,10 @@ void draw() {
     // what has really grown is coloured by hand, as plates used to be. A plan stays pencil
     float mottle = fbm(vWorld * .62 + 4.), wet = drawn ? smoothstep(.25, 1.6, uGrown - vDay) : 0.;
     // and on one planned leaf somebody has tried the green
-    float d = length(vWorld - uTrial.xy) + (fbm(vWorld * .8) - .45) * uTrial.z * 1.1, trial = drawn ? 0. : 1. - smoothstep(uTrial.z - .12, uTrial.z + .12, d);
-    float pool = smoothstep(uTrial.z * .72, uTrial.z, d) * trial;
-    c = mix(c, c * GREEN * (1.16 - .42 * mottle - .26 * pool - .22 * smoothstep(.2, 1., vSide)), max(wet * (.80 + .3 * mottle), trial * .94));
+    vec2 at = vWorld - uTrial.xy, way = vec2(cos(uTrial.w), sin(uTrial.w));
+    vec2 paint = drawn ? vec2(0.) : brush(vec2(dot(at, way), dot(at, vec2(-way.y, way.x))) / uTrial.z);
+    float pool = clamp(paint.y - 1., 0., 1.2);
+    c = mix(c, c * GREEN * (1.16 - .42 * mottle - .34 * pool - .22 * smoothstep(.2, 1., vSide)), max(wet * (.80 + .3 * mottle), paint.x * .94));
     o = vec4(c, 1.); return;
   }
   if (vKind == 2) {
@@ -129,7 +147,8 @@ void draw() {
     // trying to mix the colour of a flower that is months away. Each dab is a little closer
     float q = length(vec2(vSide, vAlong)), a = atan(vAlong, vSide), rim = .82 + .045 * sin(a * 2. + vPhase) + .035 * sin(a * 3. - vPhase * 2.) + .025 * sin(a * 5. + vPhase) + .14 * (fbm(vWorld * .8 + vPhase) - .45);
     float body = smoothstep(rim + .012, rim - .012, q); if (body <= 0.) discard;
-    float born = smoothstep(0., .9, uGrown - vDay - q * 1.2); if (born <= 0.) discard;
+    // the trials are thrown away long before the flower
+    float born = smoothstep(0., .9, uGrown - vDay - q * 1.2) * (1. - smoothstep(84., 104., uGrown)); if (born <= 0.) discard;
     float grey = dot(uPigment, vec3(.4, .4, .2));
     vec3 wrong = mix(vec3(uPigment.r * .55 + grey * .5 + .10, grey * .75 + .14, uPigment.b * .30 + .05), uPigment, smoothstep(0., 1., vReach));
     vec3 c = mix(sheet(vWorld, f, px), wrong * (1.10 - .30 * fbm(vWorld * .5 + 2.)), .90 - .22 * smoothstep(rim * .8, 0., q));

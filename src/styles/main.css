@@ -23,6 +23,12 @@
   font-display: swap;
 }
 
+@property --shown {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
 :root {
   --paper: #d3dcd5;
   --ink: #14201d;
@@ -30,6 +36,7 @@
   --soil: #14201d;
   --chalk: #dfe8e1;
   --edge: clamp(20px, 3.6vw, 64px);
+  --line: 37svh;
   color-scheme: light;
 }
 * {
@@ -162,12 +169,29 @@ html {
   top: 0;
   min-height: 100vh;
   min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 96px var(--edge) 72px;
+  display: grid;
+  /* one line runs through the whole sheet: days are written on it, headlines hang from it */
+  grid-template-rows: var(--line) repeat(4, auto) 1fr;
+  align-content: start;
+  justify-items: start;
+  padding: 0 var(--edge) 24px;
   pointer-events: none;
+}
+.say > .day {
+  grid-row: 1;
+  align-self: end;
+}
+.say > :is(h1, h2) {
+  grid-row: 2;
+}
+.say > :is(.lead, .told) {
+  grid-row: 3;
+}
+.say > .when {
+  grid-row: 4;
+}
+.say > .go {
+  grid-row: 5;
 }
 .say a,
 .say button,
@@ -208,8 +232,8 @@ h2 {
 /* words that stand on the drawing are set a step heavier than words on a bare page */
 .say .lead,
 .told {
-  font-size: 21px;
-  line-height: 1.48;
+  font-size: 22px;
+  line-height: 1.46;
   font-weight: 500;
 }
 .over .lead {
@@ -236,16 +260,17 @@ h2 {
     serif;
 }
 .day .figure {
-  height: clamp(150px, 27vh, 300px);
+  height: 25vh;
   margin-bottom: -0.1em;
 }
-/* the page is never set the same way twice running */
 .act-today .day .figure {
   height: clamp(90px, 15vh, 150px);
 }
 .act-today .when {
+  grid-row: 1;
+  align-self: end;
   order: -1;
-  margin: 0 0 0.5em;
+  margin: 0 0 16px;
   font-size: clamp(30px, 3.4vw, 54px);
   line-height: 1.05;
 }
@@ -253,7 +278,7 @@ h2 {
   display: none;
 }
 .act-wait .day .figure {
-  height: clamp(210px, 46vh, 520px);
+  height: 28vh;
 }
 .act-bud .day .figure {
   height: clamp(100px, 16vh, 170px);
@@ -276,14 +301,8 @@ h2 {
 }
 .when {
   font:
-    italic 25px/1.3 Flora,
+    italic 29px/1.25 Flora,
     serif;
-}
-.penned .when {
-  color: var(--lead);
-}
-.act-bud .when {
-  color: var(--ink);
 }
 
 .seal {
@@ -442,7 +461,8 @@ button.seal {
   right: var(--edge);
   top: calc(100svh - 176px);
   text-align: right;
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 500;
   line-height: 1.45;
 }
 .latin {
@@ -455,7 +475,8 @@ button.seal {
   z-index: 2;
   left: 46vw;
   top: calc(100svh - 62px);
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 500;
 }
 .plain {
   min-height: 44px;
@@ -468,21 +489,60 @@ button.seal {
   text-decoration-thickness: 1px;
 }
 
-/* once the drawing is alive, words dry out and come up with it */
-.live .act .say,
 .live .tag,
 .live .hint {
   opacity: 0;
-  transition: opacity 0.45s;
+  transition: opacity 0.18s;
 }
-.live .act.on .say,
 .live .on .tag,
 .live .on .hint {
   opacity: 1;
-  transition: opacity 0.7s 0.1s;
+  transition: opacity 0.24s 0.1s;
 }
-.live .act:not(.on) .say {
+/* Words are never half there. They are laid on the sheet behind one moving edge, and each scene has its own:
+   by hand from the left, down with the wash, up with the shoot, across the leaf. */
+.say > * {
+  --shown: 100%;
+  mask: linear-gradient(
+    var(--way, 97deg),
+    #000 calc(var(--shown) * 1.12 - 12%),
+    #0000 calc(var(--shown) * 1.12)
+  );
+  mask-clip: no-clip;
+}
+.live .act:not(.on) .say * {
   pointer-events: none;
+}
+.live .late .tag,
+.live .late .hint {
+  opacity: 0;
+}
+.live .act:not(.on) .say > * {
+  --shown: 0%;
+  transition: --shown 0.2s cubic-bezier(0.4, 0, 1, 1);
+}
+.live .act.on .say > * {
+  transition: --shown 0.5s cubic-bezier(0.35, 0, 0.2, 1) 0.12s;
+}
+.live .act.on .say > :nth-child(2) {
+  transition-delay: 0.2s;
+}
+.live .act.on .say > :nth-child(n + 3) {
+  transition-delay: 0.3s;
+}
+.act-root,
+.act-soil {
+  --way: 180deg;
+}
+.act-stem,
+.act-again {
+  --way: 0deg;
+}
+.act-leaf {
+  --way: 62deg;
+}
+.act-flower {
+  --way: 250deg;
 }
 .live .figure mask path {
   stroke-dashoffset: 1.02;
@@ -493,45 +553,18 @@ button.seal {
   transition: stroke-dashoffset 0.62s cubic-bezier(0.5, 0.1, 0.3, 1) calc(0.35s + var(--i) * 0.5s);
 }
 
-.act-today .say,
-.act-stem .say {
-  justify-content: flex-start;
-}
-.act-hair .say {
-  justify-content: flex-end;
-  align-items: flex-end;
-  text-align: left;
-}
-.act-hair .say > * {
-  width: 24rem;
-}
-.act-soil .say {
-  justify-content: flex-end;
-  align-items: flex-end;
-}
-.act-soil .say > * {
-  width: 25rem;
-}
-.act-leaf .say {
-  justify-content: flex-end;
-}
-.act-wait .say {
-  justify-content: center;
-}
 .act-wait h2 {
   max-width: 14em;
 }
-.act-bud .say {
-  align-items: flex-end;
+/* the words stay pinned while the scene before them leaves and the next one comes */
+.live .act .say {
+  margin-block: -42svh;
 }
-.act-bud .say > * {
-  width: 26rem;
+.live .act-seed .say {
+  margin-block: 0 -100svh;
 }
-.act-again .say {
-  align-items: flex-end;
-}
-.act-again .say > * {
-  width: 26rem;
+.live .act-again .say {
+  margin-bottom: 0;
 }
 
 /* no WebGL: the same scenes as pictures */
@@ -1230,7 +1263,8 @@ select:focus-visible {
 .facts {
   list-style: none;
   padding: 0;
-  margin: 70px calc(var(--edge) * -1) 40px;
+  margin: 70px calc(var(--edge) * -1) 0;
+  padding-bottom: 5vw !important;
   /* the seeds hang over the edge of the page, the page does not grow for them */
   overflow: clip;
 }
@@ -1270,7 +1304,7 @@ select:focus-visible {
 .big {
   display: flex;
   align-items: flex-end;
-  gap: 0.3em;
+  gap: 0;
   font:
     italic 40px/1 Flora,
     serif;
@@ -1476,7 +1510,7 @@ select:focus-visible {
 .empty {
   position: relative;
   width: min(84vw, 860px);
-  margin-bottom: 26px;
+  margin-bottom: 56px;
   rotate: -3deg;
 }
 .empty img:first-child {
@@ -1518,12 +1552,11 @@ select:focus-visible {
     font-size: 17px;
   }
   .say {
-    justify-content: flex-end !important;
-    align-items: flex-start !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
     padding: 84px var(--edge) calc(28px + env(safe-area-inset-bottom));
-  }
-  .say > * {
-    width: auto !important;
   }
   h1 {
     font-size: clamp(34px, 10.4vw, 46px);
@@ -1537,7 +1570,7 @@ select:focus-visible {
     line-height: 1.45;
   }
   .when {
-    font-size: 22px;
+    font-size: 24px;
   }
   .lead {
     font-size: 17px;
@@ -1565,11 +1598,15 @@ select:focus-visible {
     justify-content: flex-end;
     padding-bottom: 32px;
   }
+  .say > .day,
+  .act-today .when {
+    align-self: flex-start;
+  }
   .act .day .figure {
     height: 96px;
   }
   .act-wait .day .figure {
-    height: 23svh;
+    height: 104px;
   }
   .act-flower .day .figure,
   .act-bud .day .figure {
@@ -1581,9 +1618,13 @@ select:focus-visible {
 
   .pull {
     order: 0;
+    margin-right: 0;
   }
   .top {
-    gap: 18px;
+    gap: 20px;
+  }
+  .pull span {
+    min-width: 88px;
   }
   .word {
     order: 0;
@@ -1608,7 +1649,7 @@ select:focus-visible {
   }
   li:nth-child(3) .packet {
     --y: 76;
-    --x: 13;
+    --x: 16;
     --s: 79;
   }
   li:nth-child(4) .packet {
@@ -1780,8 +1821,11 @@ select:focus-visible {
     display: none;
   }
   .chosen {
-    width: 120px;
-    margin: -110px -6px -30px 0;
+    width: 128px;
+    margin: 14px -14px -80px 0;
+  }
+  .chosen + .field {
+    max-width: calc(100% - 112px);
   }
   .facts img,
   .facts li:nth-child(3) img {

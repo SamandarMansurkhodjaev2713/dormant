@@ -60,6 +60,12 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
     : shot(-1.22 * wide * k, -0.28 * k, 5.8 * k);
   const root = phone ? shot(0, -2.4 * k, seed.h) : shot(seed.x * 1.05, -1.35 * k, 6.8 * k);
 
+  /** Aims so that the point stands a sixth of the frame to the right of its middle, whatever the roll. */
+  const beside = (x: number, y: number, h: number, roll: number): Shot => {
+    const d = h * wide * 0.16;
+    return shot(x - Math.cos(roll) * d, y - Math.sin(roll) * d, h, roll);
+  };
+
   // no wash on the bare sheet: its edge waits above the frame
   const dry = 5.4 * k + 1;
 
@@ -86,57 +92,54 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
     act(
       'hair',
       [2.9, 4.4],
-      [shot(tx - 1.5, ty + 3.4, 12.5, -0.1), shot(tx + 0.6, ty + 0.9, 11, 0.04)],
+      [shot(tx - 5.7, ty + 1.7, 12.5, 0.28), shot(tx - 3.6, ty - 1.2, 11, 0.4)],
       [shot(tx - 1.8, ty + 0.2, 13), shot(tx - 0.6, ty - 0.9, 12)],
     ),
     act(
       'stem',
       [3.9, 6.3],
-      [shot(-12, m.ground + 9, 36), shot(-13, m.ground + 13, 46)],
+      [shot(-12, m.ground + 12, 36), shot(-13, m.ground + 15.6, 46)],
       [shot(0, 7, 62), shot(0, 3, 80)],
       { tone: [0.83, 0.872, 0.858] },
     ),
     act(
       'today',
       [6.6, 9],
-      [shot(-26, 40, 92), shot(-27, 42, 98)],
+      [shot(-26, m.ground + 34, 92), shot(-27, m.ground + 36.5, 98)],
       [shot(0, -3, 120), shot(0, -4, 130)],
     ),
     act(
       'leaf',
       [35, 39.6],
-      [
-        shot(lx + w * 0.5, ly - w * 0.5, w * 3.1, m.leafAngle - 0.62),
-        shot(lx + w * 0.4, ly - w * 0.4, w * 2.6, m.leafAngle - 0.5),
-      ],
+      [beside(lx, ly, w * 3.1, m.leafAngle - 1.05), beside(lx, ly, w * 2.6, m.leafAngle - 0.95)],
       [shot(lx, ly - 3, w * 4.4, m.leafAngle - 1.1), shot(lx, ly - 3, w * 3.8, m.leafAngle - 1)],
       { tone: [0.862, 0.888, 0.848] },
     ),
     act(
       'soil',
       [44, 58],
-      [shot(24, -18, 60), shot(21, -66, 60)],
+      [shot(-16, -18, 60), shot(-15, -66, 60)],
       [shot(1, -30, 92), shot(0, -74, 88)],
     ),
-    act('wait', [62, 69], [shot(-16, half + 24, 84)], [shot(0, half + 18, 96)], {
+    act('wait', [62, 69], [shot(-16, half + 24, 84)], [shot(0, half + 15.5, 96)], {
       air: [0.12, 0],
       tone: [0.868, 0.89, 0.872],
     }),
     act(
       'bud',
       [119, 129],
-      [shot(bx + 14, by - 4, 40), shot(bx + 13, by, 36)],
+      [shot(bx - 15, by - 4, 40), shot(bx - 13.5, by, 36)],
       [shot(bx, by - 13, 52)],
       { air: [0.3, 0.5], tone: [0.775, 0.815, 0.8] },
     ),
     act(
       'flower',
       [146, 159.5],
-      [shot(fx - petal * 0.84, fy + 1, petal * 2.2), shot(fx - petal * 0.74, fy + 1, petal * 1.86)],
+      [shot(fx - petal * 0.76, fy + 1, petal * 2.2), shot(fx - petal * 0.65, fy + 1, petal * 1.86)],
       [shot(fx, fy - petal * 0.75, petal * 3.7), shot(fx, fy - petal * 0.62, petal * 3.2)],
       { tone: [0.885, 0.905, 0.878] },
     ),
-    act('again', [177.5, 190], [shot(hx + 21, hy - 7, 54)], [shot(hx, hy - 17, 66)], {
+    act('again', [177.5, 190], [shot(hx - 15, hy - 8, 54)], [shot(hx, hy - 17, 66)], {
       tone: [0.84, 0.868, 0.85],
     }),
   ];
@@ -178,7 +181,8 @@ export function moment(acts: readonly Act[], time: number): Moment {
     return {
       shot: travel(act.from, act.to, ease(inside)),
       grown: mix(act.grown[0], act.grown[1], inside),
-      flood: mix(act.flood[0], act.flood[1], inside),
+      // the wash runs ahead of the lens, so there is dry chalk to write on sooner
+      flood: mix(act.flood[0], act.flood[1], Math.min(1, inside * 1.6)),
       engrave: mix(act.engrave[0], act.engrave[1], Math.min(1, inside * 1.7)),
       air: act.air,
       tone: act.tone,

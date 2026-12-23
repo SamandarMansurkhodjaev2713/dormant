@@ -328,8 +328,8 @@ if (uEngrave > 0.) {
   // then somebody coloured the print by hand, wet, and left the light bare
   vec3 hue = vColor.rgb / max(.001, max(vColor.r, max(vColor.g, vColor.b)));
   // the paint soaks in: thin on the light side, twice as thick where the form turns away
-  vec3 paint = pow(hue, vec3(1.7)) * vec3(.84, .56, .37);
-  float wet = uTinted * (.62 + .38 * smoothstep(.05, .7, shade)) * (.82 + .36 * patchy);
+  vec3 paint = pow(hue, vec3(1.4)) * vec3(.52, .40, .29);
+  float wet = uTinted * (.72 + .28 * smoothstep(.05, .7, shade)) * (.82 + .36 * patchy);
   vec3 wash = vec3(.80, .85, .795) * mix(vec3(1.), paint, min(1., wet)) * (1. - .46 * uTinted * shade);
   vec3 cut = mix(wash, vec3(.022, .030, .026), ink);
   float front = uFront.x - length(vCoat - vec3(0., -.35, 0.)) + (g1.z - .5) * .7;

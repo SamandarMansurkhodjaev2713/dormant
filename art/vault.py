@@ -5,7 +5,7 @@ wall front aisle seal seal-soft, seed-<name>. Output goes to .work/art/."""
 import bpy, math, os, random, sys
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', '.work', 'art'); os.makedirs(OUT, exist_ok=True)
-A = sys.argv[sys.argv.index('--') + 1:]; DRAFT = 'draft' in A; SHOTS = [a for a in A if a != 'draft']
+A = sys.argv[sys.argv.index('--') + 1:]; DRAFT = 'draft' in A and not any(a.startswith('se') for a in A); SHOTS = [a for a in A if a != 'draft']
 
 
 def reset():
@@ -216,7 +216,7 @@ def aisle(shot):
     [box('hinge', -.44, 8.80, q, .10, .05, .12, steel, .008) for q in (.42, 1.62)]; box('lever', .28, 8.76, 1.02, .22, .035, .045, steel, .012); box('keep', .38, 8.79, 1.02, .06, .06, .16, steel, .008); box('kick', 0, 8.812, .16, .80, .004, .24, steel, .001)
     for k, y in enumerate((1.4, 3.6, 5.8, 8.0)):
         area((0, y, 2.36), (0, y, 0), (30, 7, 24, 34)[k], .12, 1.2, (.90, 1, 1)); box('lamp', 0, y, 2.395, .17, 1.3, .03, steel, .004)
-    area((-.05, 1.05, 1.75), (.46, 1.44, .82), 3.2, .22, .16, (1, .90, .76))   # the clip-on lamp of whoever is working here
+    area((-.05, 1.05, 1.75), (.46, 1.44, .82), 5.4, .22, .16, (1, .88, .70))   # the clip-on lamp of whoever is working here
     c = camera((-.30, .15, 1.30), (.16, 6, 1.10), 24, 2560, 1600); c.data.dof.use_dof = True; c.data.dof.focus_distance = 1.75; c.data.dof.aperture_fstop = 2.8
     v = bpy.data.materials.new('mist'); v.use_nodes = True; N = v.node_tree.nodes; q = N.new('ShaderNodeVolumePrincipled'); q.inputs['Density'].default_value = .028; q.inputs['Color'].default_value = (.85, .95, 1, 1); v.node_tree.links.new(q.outputs[0], N['Material Output'].inputs['Volume']); N.remove(N['Principled BSDF']); box('mist', 0, 5.4, 1.2, 1.5, 6.6, 2.4, v, 0); shoot(shot)
 
