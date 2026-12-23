@@ -150,16 +150,17 @@ def wall(shot):
 def aisle(shot):
     """Two banks of drawers, a wet floor gone to ice, one lamp in three still on."""
     s = reset(); s.render.film_transparent = False; s.world.node_tree.nodes['Background'].inputs[1].default_value = .05; steel = frosted('steel', (.40, .44, .45), 1, .24, .46, .60); dark = frosted('dark', (.17, .20, .205), 1, .3, .5, .4); card = paper('card', (.74, .79, .75), .1); mats = (steel, dark, card, ice())
-    front(.30, .15, 0, mats, frost=700); proto = [o for o in bpy.data.objects]; col = bpy.data.collections.new('drawer'); [(bpy.context.collection.objects.unlink(o), col.objects.link(o)) for o in proto]
+    front(.30, .15, 0, mats, frost=1100); proto = [o for o in bpy.data.objects]; col = bpy.data.collections.new('drawer'); [(bpy.context.collection.objects.unlink(o), col.objects.link(o)) for o in proto]
     r = random.Random(4)
     for side in (-1, 1):
         for i in range(26):
             for j in range(13):
-                e = bpy.data.objects.new('i', None); e.instance_type = 'COLLECTION'; e.instance_collection = col; bpy.context.collection.objects.link(e); pull = .16 if (side, i, j) == (1, 7, 6) else (.012 * (r.random() < .06)); e.location = (side * (.72 - pull), .5 + i * .312, .12 + j * .162); e.rotation_euler = (0, 0, side * math.pi / 2)
+                e = bpy.data.objects.new('i', None); e.instance_type = 'COLLECTION'; e.instance_collection = col; bpy.context.collection.objects.link(e); pull = .16 if (side, i, j) == (1, 7, 6) else (.012 * (r.random() < .06)); e.location = (side * (.72 - pull), .5 + i * .312, .12 + j * .162); e.rotation_euler = (0, 0, -side * math.pi / 2)
+        if side == 1: box('body', .72 - .16 + .13, .5 + 7 * .312, .12 + 6 * .162 + .055, .24, .28, .10, steel, .002)
         box('bank', side * .80, 4.6, 1.15, .12, 8.4, 2.3, dark, 0)
-    fl = frosted('floor', (.10, .12, .125), 0, .10, .5, .30, False); box('floor', 0, 4.5, -.01, 3, 10, .02, fl, 0); box('ceil', 0, 4.5, 2.42, 3, 10, .02, dark, 0); box('end', 0, 8.9, 1.2, 1.7, .04, 2.5, steel, 0); box('door', 0, 8.86, 1.02, .8, .03, 2.0, dark, .01)
+    fl = frosted('floor', (.075, .09, .095), 0, .12, .34, .10, False); box('floor', 0, 4.5, -.01, 3, 10, .02, fl, 0); box('ceil', 0, 4.5, 2.42, 3, 10, .02, dark, 0); box('end', 0, 8.9, 1.2, 1.7, .04, 2.5, steel, 0); box('door', 0, 8.86, 1.02, .8, .03, 2.0, dark, .01)
     for k, y in enumerate((1.4, 3.6, 5.8, 8.0)): area((0, y, 2.36), (0, y, 0), (26, 7, 24, 34)[k], .12, 1.2, (.90, 1, 1))
-    c = camera((-.16, -.55, 1.36), (.05, 6, 1.10), 26, 1920, 1200); c.data.dof.use_dof = True; c.data.dof.focus_distance = 3.0; c.data.dof.aperture_fstop = 2.0
+    c = camera((-.30, .15, 1.30), (.16, 6, 1.10), 24, 1920, 1200); c.data.dof.use_dof = True; c.data.dof.focus_distance = 2.7; c.data.dof.aperture_fstop = 2.0
     v = bpy.data.materials.new('mist'); v.use_nodes = True; N = v.node_tree.nodes; q = N.new('ShaderNodeVolumePrincipled'); q.inputs['Density'].default_value = .035; q.inputs['Color'].default_value = (.85, .95, 1, 1); v.node_tree.links.new(q.outputs[0], N['Material Output'].inputs['Volume']); N.remove(N['Principled BSDF']); box('mist', 0, 4.4, 1.2, 1.5, 8.6, 2.4, v, 0); shoot(shot)
 
 

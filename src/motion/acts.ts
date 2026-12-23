@@ -27,10 +27,10 @@ export const ORDER = [
   'seed',
   'root',
   'hair',
-  'soil',
   'stem',
   'today',
   'leaf',
+  'soil',
   'wait',
   'bud',
   'flower',
@@ -57,9 +57,9 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
   const w = m.leafWidth;
   const half = m.top * 0.52;
   const seed = phone
-    ? shot(0, -1.75 * k, Math.max(8.4, 3.95 / wide) * k)
-    : shot(-0.98 * wide * k, -0.05, 5.3 * k);
-  const root = phone ? shot(0, -2.5 * k, seed.h) : shot(seed.x * 1.1, -1.15 * k, 6.2 * k);
+    ? shot(0, -1.95 * k, Math.max(8.8, 4.3 / wide) * k)
+    : shot(-1.22 * wide * k, -0.05, 5.7 * k);
+  const root = phone ? shot(0, -2.7 * k, seed.h) : shot(seed.x * 1.05, -1.35 * k, 6.8 * k);
 
   const act = (id: string, grown: Pair, desk: Pair2, hand: Pair2, more: Partial<Act> = {}): Act => {
     const [from, to] = phone ? hand : desk;
@@ -77,64 +77,64 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
   };
   return [
     act('seed', [1, 1], [seed], [seed], { flood: [DRY, DRY], engrave: [0, 0] }),
-    act('root', [1, 2.35], [seed, root], [seed, root], { flood: [DRY, -6.5 * k], engrave: [0, 1] }),
+    act('root', [1, 2.35], [seed, root], [seed, root], {
+      flood: [DRY, (phone ? -12 : -7.5) * k],
+      engrave: [0, 1],
+    }),
     act(
       'hair',
-      [2.4, 4],
-      [shot(tx - 1, ty + 2, 9.6, -0.12), shot(tx + 2.3, ty + 0.2, 8.6, 0.04)],
-      [shot(tx - 3, ty - 1, 11), shot(tx - 0.6, ty - 2.6, 12)],
-    ),
-    act(
-      'soil',
-      [30, 36],
-      [shot(24, -74, 62), shot(22, -18, 62)],
-      [shot(2, -60, 88), shot(0, -34, 84)],
+      [2.6, 4],
+      [shot(tx - 1.5, ty + 3.4, 12.5, -0.1), shot(tx + 0.6, ty + 0.9, 11, 0.04)],
+      [shot(tx - 2.5, ty - 1.5, 15), shot(tx - 1.6, ty - 2.4, 14)],
     ),
     act(
       'stem',
-      [4, 6],
-      [shot(-12, m.ground + 11, 40), shot(-13, m.ground + 14, 48)],
-      [shot(0, 14, 50), shot(0, 16, 64)],
+      [3.9, 6.3],
+      [shot(-12, m.ground + 9, 36), shot(-13, m.ground + 13, 46)],
+      [shot(0, 7, 62), shot(0, 3, 80)],
       { tone: [0.83, 0.872, 0.858] },
     ),
     act(
       'today',
-      [6.4, 9],
+      [6.6, 9],
       [shot(-26, 40, 92), shot(-27, 42, 98)],
-      [shot(0, 14, 104), shot(0, 14, 108)],
+      [shot(0, -3, 120), shot(0, -4, 130)],
     ),
     act(
       'leaf',
       [24, 39],
       [
-        shot(lx + w * 0.2, ly - w * 0.3, w * 2.3, m.leafAngle - 0.62),
-        shot(lx + w * 0.2, ly - w * 0.3, w * 2.1, m.leafAngle - 0.5),
+        shot(lx + w * 0.5, ly - w * 0.5, w * 3.1, m.leafAngle - 0.62),
+        shot(lx + w * 0.4, ly - w * 0.4, w * 2.6, m.leafAngle - 0.5),
       ],
-      [shot(lx, ly - 2, w * 3.4, m.leafAngle - 1.1), shot(lx, ly - 2, w * 3.1, m.leafAngle - 1)],
+      [shot(lx, ly - 3, w * 4.4, m.leafAngle - 1.1), shot(lx, ly - 3, w * 3.8, m.leafAngle - 1)],
       { tone: [0.862, 0.888, 0.848] },
     ),
-    act('wait', [60, 69], [shot(-10, half + 36, 88)], [shot(0, half + 42, 92)], {
+    act(
+      'soil',
+      [44, 58],
+      [shot(24, -18, 60), shot(21, -66, 60)],
+      [shot(1, -30, 92), shot(0, -74, 88)],
+    ),
+    act('wait', [62, 69], [shot(-16, half + 24, 84)], [shot(0, half + 18, 96)], {
       air: [0.12, 0],
       tone: [0.868, 0.89, 0.872],
     }),
     act(
       'bud',
-      [112, 129],
-      [shot(bx + 17, by - 2, 50), shot(bx + 17, by + 2, 46)],
-      [shot(bx, by - 8, 58)],
+      [114, 129],
+      [shot(bx + 14, by - 4, 40), shot(bx + 13, by, 36)],
+      [shot(bx, by - 13, 52)],
       { air: [0.42, 0.5], tone: [0.775, 0.815, 0.8] },
     ),
     act(
       'flower',
-      [146, 160.5],
-      [
-        shot(fx - petal * 0.72, fy + 1, petal * 2.25),
-        shot(fx - petal * 0.62, fy + 1, petal * 1.95),
-      ],
-      [shot(fx, fy - petal * 0.7, petal * 3.9), shot(fx, fy - petal * 0.62, petal * 3.5)],
+      [146, 159.5],
+      [shot(fx - petal * 0.66, fy + 1, petal * 2.1), shot(fx - petal * 0.54, fy + 1, petal * 1.72)],
+      [shot(fx, fy - petal * 0.75, petal * 3.7), shot(fx, fy - petal * 0.62, petal * 3.2)],
       { tone: [0.885, 0.905, 0.878] },
     ),
-    act('again', [170, 189], [shot(hx + 26, hy - 14, 64)], [shot(hx, hy - 22, 74)], {
+    act('again', [170, 189], [shot(hx + 21, hy - 7, 54)], [shot(hx, hy - 17, 66)], {
       tone: [0.84, 0.868, 0.85],
     }),
   ];

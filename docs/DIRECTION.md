@@ -1,0 +1,41 @@
+# Dormant
+
+**Feeling.** Patience with something small and alive.
+
+**The law.** Ink is what has been lived. Pencil is what is still to come. Colour appears once.
+
+**The main scene.** One herbarium sheet, one accession. A real seed lies on it under a macro lens. It wakes, turns into an engraving, and one continuous camera follows the plant from the first root to the flower and back to a seed. The day you came is a real date, and the ink really stops there.
+
+**Why it is drawn and not photographed.** A plant that grows for half a year cannot be filmed for a visitor who came for a minute. A drawing can be honest about that: it shows what is a fact and what is a plan.
+
+## Decisions
+
+- **Palette.** The sheet is the cold grey-green of old herbarium paper, not cream. The ink is iron-gall, nearly black with green in it. The only colour is the flower's own pigment, a different one for each species. The wax is bottle-green so that it does not compete.
+- **Type.** Old Standard follows the botanical printing of the 1900s and has a real Cyrillic. Libre Franklin carries everything that has to be read quickly. Dates and days are written by a pen, stroke by stroke, in the order a hand would make them.
+- **One buffer of strokes.** The plant is a single mesh of ribbons. Each point knows the day it appears, so growth, wind and distance are uniforms and nothing is uploaded while you scroll. Drawing into a texture was tried on paper first and dropped: it blurs as soon as the lens comes close.
+- **The seed is geometry.** Tubercles, ribs and hooks are in the mesh, single coat cells and dust are in the shader. All twelve are modelled at true size in millimetres, which is why the catalogue can show them at one scale.
+- **The drawing leaves room for words.** Botanical plates were often left unfinished near the caption. The shader does the same, so text never needs a panel behind it.
+- **No animation library.** Everything that moves on the sheet follows one number, and the drawer and the labels are CSS transitions, because those can be turned round halfway.
+
+## Storyboard, computer
+
+1. The seed fills the right half, 1987 is written by hand.
+2. The wash runs down, the seed becomes an engraving, a root made of cells pushes out.
+3. One root tip, hairs, grains of sand.
+4. The seedling comes up bent double and straightens.
+5. Day 9: the end of the ink.
+6. A leaf across the whole screen, in pencil.
+7. A long way down: roots, stones, a worm, fungus threads with light in them.
+8. An almost empty sheet.
+9. A bud in rain, under cloud.
+10. The flower, larger than the screen, the only colour.
+11. A dry capsule. What falls out of it is the real seed.
+12. The vault wall. One drawer is open, and it closes with your name on it.
+
+## Storyboard, phone
+
+The same twelve, each framed again: the subject takes the full width above and the words keep the lower third. In scenes 4 and 5 the soil line is at a third of the height, so the words stand in the ground. The catalogue becomes a list with the seed at true scale beside its name.
+
+## Models
+
+Twelve seeds (`art/seeds.py`), the open drawer with five packets, the vault wall, the aisle and the wax seal (`art/vault.py`). All are built by script and can be made again from nothing.

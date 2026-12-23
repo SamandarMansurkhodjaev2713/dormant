@@ -26,6 +26,8 @@ export interface Input {
   inked: number;
   /** Pointer in CSS pixels, and how fast it moves across, px/s. */
   hand: { x: number; y: number; speed: number; on: boolean };
+  /** Where the words are now, CSS pixels: centre and half size. The drawing stays off them. */
+  words: { x: number; y: number; w: number; h: number; on: boolean };
   reduced: boolean;
 }
 
@@ -59,6 +61,9 @@ export class Stage {
     uWind: { value: 0 },
     uHand: { value: new Vector4(0, 0, 10, 0) },
     uPigment: { value: new Color() },
+    uCot: { value: new Vector2() },
+    uQuiet: { value: new Vector4() },
+    uHush: { value: 0 },
   };
   private drawing: Drawing | undefined;
   /** Position on the path that is on screen now. */
@@ -74,6 +79,7 @@ export class Stage {
   private drop = { t: 1, turn: 0 };
   private ratio = Math.min(MAX_RATIO, devicePixelRatio);
   private costs: number[] = [];
+  private readonly next = new Vector4();
   private readonly phone: boolean;
 
   constructor(
@@ -106,6 +112,7 @@ export class Stage {
     this.ink.load(this.drawing);
     this.seed.load(seed);
     this.u.uTop.value = this.drawing.marks.top;
+    this.u.uCot.value.set(...this.drawing.marks.cotyledon);
     // raw shaders work in display values, so the pigment is not converted
     this.u.uPigment.value.setStyle(a.pigment, 'srgb-linear');
     this.hero.scale.setScalar(seed.reach);
@@ -117,6 +124,11 @@ export class Stage {
   /** Lets the seed fall on the sheet from the height of the lens. */
   fall(): void {
     this.drop = { t: 0, turn: 0.9 };
+  }
+
+  /** Any touch, key or scroll ends the fall at once. */
+  land(): void {
+    this.drop.t = 1;
   }
 
   resize(): void {
@@ -177,6 +189,7 @@ export class Stage {
     this.u.uGrown.value = now.grown;
     this.u.uInked.value = input.inked;
     this.u.uTime.value = this.clock;
+    this.hush(step, scale, input);
 
     // the pointer is a breath of air: it pushes, the stem swings back and settles
     const { hand } = input;
@@ -229,8 +242,8 @@ export class Stage {
           view: { x: shot.x, y: shot.y, height: shot.h, roll: shot.roll },
           engrave: this.time > 9 ? 0 : now.engrave,
           lift,
-          focus: reach * (0.42 + 0.26 * Math.sin(this.clock * 0.42)),
-          blur: macro * 1.35,
+          focus: reach * (0.98 + 0.1 * Math.sin(this.clock * 0.42)),
+          blur: macro * 0.19,
         },
         seeds,
         res,
@@ -242,6 +255,21 @@ export class Stage {
     this.canvas.dataset.px = scale.toFixed(2);
     this.judge(dt);
     return !input.reduced || this.time !== input.time;
+  }
+
+  /** Clears room for the words, and lets the old room fill up before it opens a new one. */
+  private hush(step: number, scale: number, { words, reduced }: Input): void {
+    const { uQuiet, uHush } = this.u;
+    const next = this.next.set(
+      words.x * scale,
+      this.canvas.height - words.y * scale,
+      words.w * scale,
+      words.h * scale,
+    );
+    if (uHush.value < 0.02 || reduced) uQuiet.value.copy(next);
+    const to =
+      words.on && Math.abs(uQuiet.value.y - next.y) + Math.abs(uQuiet.value.x - next.x) < 6 ? 1 : 0;
+    uHush.value = reduced ? to : uHush.value + (to - uHush.value) * (1 - Math.exp(-step * 9));
   }
 
   private lift(): number {

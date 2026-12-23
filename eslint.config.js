@@ -5,6 +5,19 @@ export default ts.config(
   { ignores: ['dist', 'node_modules', '.work', 'art', 'playwright-report', 'test-results'] },
   js.configs.recommended,
   ...ts.configs.strict,
-  { files: ['scripts/**'], languageOptions: { globals: { OffscreenCanvas: 'readonly', createImageBitmap: 'readonly', fetch: 'readonly', btoa: 'readonly', Buffer: 'readonly', console: 'readonly', process: 'readonly' } } },
+  {
+    files: ['scripts/**'],
+    languageOptions: {
+      globals: {
+        OffscreenCanvas: 'readonly',
+        createImageBitmap: 'readonly',
+        fetch: 'readonly',
+        btoa: 'readonly',
+        Buffer: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 );

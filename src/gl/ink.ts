@@ -18,12 +18,28 @@ import { PAPER } from './chunks';
 const VERTEX = /* glsl */ `
 precision highp float;
 in vec2 aPos, aDir, aPen, aBend; in float aDay, aAlong, aKind;
-uniform vec2 uRes; uniform vec4 uView; uniform float uGround, uTop, uTime, uGrown, uWind; uniform vec4 uHand;
+uniform vec2 uRes; uniform vec4 uView; uniform float uGround, uTop, uTime, uGrown, uWind; uniform vec4 uHand; uniform vec2 uCot;
 out vec2 vWorld; out float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat out int vKind;
 void main() {
   int kind = int(aKind + .5);
   float age = uGrown - aDay;
-  vec2 p = aPos;
+  vec2 p = aPos, dir = aDir;
+  // a seedling comes up bent double, drags its first leaves out of the soil, then straightens
+  if (uCot.y > 0. && uGrown < 6.6 && aDay > 2.5 && (kind < 3 || kind == 5)) {
+    float e = mix(.12, 1., smoothstep(2.6, 6., uGrown)), bend = 2.9 * (1. - smoothstep(4.7, 6.3, uGrown));
+    float top = uCot.y * e, L = min(7.5, top), a0 = top - L;
+    bool head = p.y > uCot.y - .5 || abs(p.x - uCot.x) > 4.;
+    float s = head ? top : p.y * e, turn = bend * clamp((s - a0) / L, 0., 1.);
+    vec2 up = vec2(sin(turn), cos(turn)), right = vec2(up.y, -up.x);
+    vec2 arc = bend > .01 && s > a0 ? vec2(0., a0) + L / bend * vec2(1. - cos(turn), sin(turn)) : vec2(0., s);
+    if (head) {
+      float open = mix(.14, 1., smoothstep(5.3, 6.5, uGrown));
+      vec2 q = p - uCot;
+      q = vec2(q.x * open, q.y + abs(q.x) * (1. - open) * .85) * mix(.5, 1., smoothstep(4.2, 6.5, uGrown));
+      p = arc + right * (uCot.x + q.x) + up * q.y;
+    } else p = arc + right * p.x;
+    dir = right * aDir.x + up * aDir.y;
+  }
   float h = max(0., p.y - uGround), t = h / uTop;
   float lean = uWind * t * t * 20.;
   p.x += lean; p.y -= abs(lean) * t * .22;
@@ -32,14 +48,15 @@ void main() {
   vec2 d = p - uHand.xy;
   p.x += uHand.w * calm * exp(-dot(d, d) / (uHand.z * uHand.z));
   bool body = kind == 4 || kind == 5 || kind == 8;
-  float half_ = aPen.x * smoothstep(0., body ? .3 + aDay * .045 : .10 + aDay * .004, age);
+  float ripe = clamp(age / (body ? .3 + aDay * .03 : .10 + aDay * .004), 0., 1.);
+  float half_ = aPen.x * (body ? sqrt(ripe * (2. - ripe)) : ripe);
   if (kind == 8) { half_ *= 1. + .13 * sin(aAlong * .9 - uTime * 1.5); p.x += .35 * sin(aAlong * .5 - uTime * .75); }
   float px = half_ * uView.z;
   vHalf = max(px, .5);
   vFade = min(1., px / .5);
   float grow = aPen.x > 0. ? vHalf + 1. : 0.;
   vSide = aPen.x > 0. ? aPen.y * grow : aPen.y;
-  p += aDir * aPen.y * grow / uView.z;
+  p += dir * aPen.y * grow / uView.z;
   vWorld = p; vDay = aDay; vAlong = aAlong; vPhase = aBend.y; vKind = kind; vReach = aBend.x;
   vec2 q = (p - uView.xy) * uView.z; float c = cos(-uView.w), s = sin(-uView.w);
   gl_Position = vec4(vec2(c * q.x - s * q.y, s * q.x + c * q.y) / uRes * 2., 0., 1.);
@@ -48,7 +65,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${PAPER}
-uniform float uGrown, uInked; uniform vec3 uPigment;
+uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec3 uPigment;
 in vec2 vWorld; in float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat in int vKind;
 out vec4 o;
 float line(float x, float half_) { return 1. - smoothstep(half_ - .5, half_ + .5, abs(x)); }
@@ -59,7 +76,13 @@ float hatch(float x, float gap, float weight) {
   float w = gap * .5 * weight;
   return max(1. - smoothstep(w - .5, w + .5, p), f * (1. - smoothstep(w - .5, w + .5, q)));
 }
-void main() {
+// a plate is left unfinished where its caption goes
+float hush(vec2 px) {
+  vec2 b = abs(px - uQuiet.xy) - uQuiet.zw;
+  float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.), unit = uRes.y * .001;
+  return 1. - uHush * .95 * (1. - smoothstep(0., 70. * unit, d + (noise(px / unit * .012) - .5) * 60. * unit));
+}
+void draw() {
   if (vDay > uGrown) discard;
   vec2 px = gl_FragCoord.xy;
   vec3 f = fibre(vWorld);
@@ -69,7 +92,11 @@ void main() {
   vec3 pen = drawn ? mix(INK * (1.18 - .3 * f.z), INK * .45, wet) : LEAD;
   float grain = drawn ? .93 + .07 * smoothstep(.1, .5, f.z) : smoothstep(.06, .52, f.z + .16) * .82;
 
-  if (vKind == 1) { o = vec4(sheet(vWorld, f, px), 1.); return; }
+  if (vKind == 1) {
+    // a blade is a shallow trough: the light leaves it towards both edges
+    float turn = vSide * vSide * .15 + smoothstep(0., 1., vSide) * .07;
+    o = vec4(sheet(vWorld, f, px) * (1. - turn * (.5 + f.z)), 1.); return;
+  }
   if (vKind == 2) {
     float bleed = vDay + (fbm(vWorld * .8) - .45) * 2.4;
     if (bleed > uGrown) discard;
@@ -121,7 +148,8 @@ void main() {
     cover *= .42 + .58 * beat; c = mix(c, vec3(1.), beat);
   }
   o = vec4(c, 1.) * cover;
-}`;
+}
+void main() { draw(); if (uHush > 0.) o *= hush(gl_FragCoord.xy); }`;
 
 const LAYOUT: readonly (readonly [string, number])[] = [
   ['aPos', 2],

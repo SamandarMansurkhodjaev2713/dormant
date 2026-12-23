@@ -130,7 +130,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
       });
       s.stroke(
         line,
-        0.13 * Math.sqrt(k),
+        (g.close ? 0.085 : 0.13) * Math.sqrt(k),
         { from: start + span * 0.12, to: end, flex, phase: azimuth, root: a, tip: b },
         0.1,
       );
@@ -188,7 +188,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
     const outline = [...rail(-1), ...rim.slice(1), ...rail(1).reverse().slice(1)];
     s.stroke(
       outline,
-      0.36 * Math.sqrt(k),
+      0.2 * Math.sqrt(k),
       { from: start, to: end, flex, phase: azimuth, root: 0.6, tip: 1 },
       0.5,
     );
@@ -268,7 +268,7 @@ export function calyx(
       y + h * 0.94,
       a,
       (open > 0.3 ? 31 : 17) * k,
-      'thin',
+      'tooth',
       { from: to - (to - from) * 0.4, to },
       0.5,
     );

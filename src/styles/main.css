@@ -237,10 +237,50 @@ h2 {
 }
 .seal i {
   flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 48% 52% 50% 46%;
-  background: #17322b;
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin: -10px -6px -10px -10px;
+  mask: radial-gradient(closest-side, #000 84%, #0000);
+}
+.seal i::before,
+.seal i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/img/seal.webp) center / 100%;
+}
+.seal i::after {
+  background-image: url(/img/seal-soft.webp);
+  opacity: 0;
+  transition:
+    opacity 0.35s,
+    transform 0.35s;
+}
+/* under the hand the wax is warm again, pressing stamps it */
+.seal:is(:hover, :focus-visible) i::after {
+  opacity: 1;
+  transform: scale(1.06);
+}
+.seal:active i::after {
+  opacity: 0;
+  transform: scale(0.94);
+  transition-duration: 0.06s;
+}
+.busy .seal i::after {
+  opacity: 1;
+  animation: melt 0.55s ease-in-out infinite alternate;
+}
+@keyframes melt {
+  to {
+    transform: scale(1.09) rotate(5deg);
+  }
+}
+button.seal {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 .seal span {
   border-bottom: 1px solid;
@@ -342,9 +382,7 @@ h2 {
   justify-content: flex-end;
 }
 .act-wait .say {
-  justify-content: flex-start;
-  align-items: center;
-  padding-top: 16vh;
+  justify-content: center;
 }
 .act-wait h2 {
   max-width: 14em;
@@ -655,24 +693,7 @@ select:focus-visible {
     serif;
   white-space: nowrap;
 }
-.named .front i {
-  position: absolute;
-  left: 53%;
-  top: 40.6%;
-  width: 5.4%;
-  aspect-ratio: 1;
-  background: url(/img/seal.webp) center / 100%;
-  opacity: 0;
-  transform: scale(1.7);
-}
-.care .closed .front i {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.1s 0.95s,
-    transform 0.22s 0.95s cubic-bezier(0.5, 0, 0.9, 0.4);
-}
-.front b {
+.named .front b {
   color: #0e1714;
   font-size: 1.5cqw;
 }
@@ -1059,6 +1080,20 @@ select:focus-visible {
   }
 }
 @media (max-width: 760px) {
+  .act-stem,
+  .act-today {
+    background: var(--soil);
+    color: var(--chalk);
+  }
+  .act-stem .say,
+  .act-today .say {
+    justify-content: flex-end;
+    padding-bottom: 32px;
+  }
+  .day .figure {
+    height: 104px;
+  }
+
   .pull {
     order: 0;
   }
@@ -1111,23 +1146,6 @@ select:focus-visible {
   .care .wall {
     left: 50%;
     width: 190vw;
-  }
-  .front i {
-    position: absolute;
-    left: 53%;
-    top: 40.6%;
-    width: 5.4%;
-    aspect-ratio: 1;
-    background: url(/img/seal.webp) center / 100%;
-    opacity: 0;
-    transform: scale(1.7);
-  }
-  .care .closed .front i {
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity 0.1s 0.95s,
-      transform 0.22s 0.95s cubic-bezier(0.5, 0, 0.9, 0.4);
   }
   .front b {
     font-size: 1.5cqw;
@@ -1210,4 +1228,3 @@ select:focus-visible {
     transition-delay: 0s !important;
   }
 }
-.pull, .foot nav { display: none !important; }

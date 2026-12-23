@@ -96,7 +96,7 @@ function act({ t }: Context, id: ActId): string {
     : '';
   const go =
     id === 'wait' || id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
-  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p>${a.text}</p>${day ? '<p class="when" data-live></p>' : ''}${go}</div></section>`;
+  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p class="told">${a.text}</p>${day ? '<p class="when" data-live></p>' : ''}${go}</div></section>`;
 }
 
 const cabinet = (nobody: string): string =>

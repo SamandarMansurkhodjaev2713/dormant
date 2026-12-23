@@ -24,6 +24,7 @@ export class Home {
     time: 0,
     inked: inkedDay(this.plant),
     hand: { x: 0, y: 0, speed: 0, on: false },
+    words: { x: 0, y: 0, w: 0, h: 0, on: false },
     reduced: calm.matches,
   };
 
@@ -70,7 +71,18 @@ export class Home {
 
   private fall(stage: Stage): void {
     stage.fall();
-    setTimeout(() => this.sound.tap(), 930);
+    const done = new AbortController();
+    const land = (): void => {
+      done.abort();
+      clearTimeout(knock);
+      stage.land();
+    };
+    const knock = window.setTimeout(() => {
+      this.sound.tap();
+      done.abort();
+    }, 930);
+    for (const e of ['pointerdown', 'wheel', 'touchstart', 'keydown'])
+      addEventListener(e, land, { passive: true, signal: done.signal });
   }
 
   private measure(): void {
@@ -87,17 +99,38 @@ export class Home {
     const local = Math.min(1, (y - (this.tops[i] ?? 0)) / (this.heights[i] ?? 1));
     // the first act starts in the middle of its hold: nothing to arrive from
     this.input.time = i + local;
-    const on = local > 0.16 && local < 0.86 ? i : i === 0 && local <= 0.16 ? 0 : -1;
+    // the first root is written about once the wash has reached the words
+    const from = i === 1 ? 0.42 : 0.16;
+    const on = local > from && local < 0.86 ? i : i === 0 && local <= 0.16 ? 0 : -1;
     // the page corners sit on the wash for a while
     document.documentElement.classList.toggle(
       'deep',
-      this.input.time > 1.45 && this.input.time < 4.04,
+      (this.input.time > 1.45 && this.input.time < 3) ||
+        (this.input.time > 5.98 && this.input.time < 6.98),
     );
     if (on !== this.shown) {
       this.acts.forEach((a, k) => a.classList.toggle('on', k === on));
       this.shown = on;
+      this.clear(on);
     }
     this.wake();
+  }
+
+  /** Tells the drawing where the words of this act stand. They are pinned, so once is enough. */
+  private clear(on: number): void {
+    const { words } = this.input;
+    words.on = on > 0;
+    if (!words.on) return;
+    let [l, t, r, b] = [Infinity, Infinity, 0, 0];
+    for (const e of this.acts[on]?.querySelectorAll('.say > *') ?? []) {
+      const q = e.getBoundingClientRect();
+      l = Math.min(l, q.left);
+      t = Math.min(t, q.top);
+      r = Math.max(r, q.right);
+      b = Math.max(b, q.bottom);
+    }
+    const y = this.acts[on]?.querySelector('.say')?.getBoundingClientRect().top ?? 0;
+    Object.assign(words, { x: (l + r) / 2, y: (t + b) / 2 - y, w: (r - l) / 2, h: (b - t) / 2 });
   }
 
   private point(e: PointerEvent): void {
@@ -223,11 +256,9 @@ export class Home {
       const line = act.querySelector('.when');
       if (!line || !day) continue;
       const date = format.format(dateOf(first, day));
-      line.textContent = (day === inked ? w.today : day < inked ? w.inked : w.penned).replace(
-        '{date}',
-        date,
-      );
+      line.textContent = put(day === inked ? w.today : day < inked ? w.inked : w.penned, { date });
       act.classList.toggle('penned', day > inked);
+      if (act.id === 'today' && inked > day) one('.told', act).textContent = w.passed;
     }
   }
 

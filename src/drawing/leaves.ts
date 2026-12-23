@@ -2,7 +2,17 @@ import type { LeafKind } from '../content/accessions';
 import { at, Kind, type Point, type Sheet, sweep } from './pen';
 
 type Blade =
-  'oval' | 'round' | 'thin' | 'linear' | 'lance' | 'ovate' | 'grass' | 'heart' | 'leaflet' | 'lobe';
+  | 'oval'
+  | 'round'
+  | 'thin'
+  | 'linear'
+  | 'lance'
+  | 'ovate'
+  | 'grass'
+  | 'heart'
+  | 'leaflet'
+  | 'lobe'
+  | 'tooth';
 
 const bulge = (t: number, lean: number, power: number): number =>
   Math.max(0, Math.sin(Math.PI * t ** lean)) ** power;
@@ -12,6 +22,7 @@ const WIDTH: Record<Blade, (t: number) => number> = {
   oval: (t) => 0.25 * bulge(t, 0.9, 0.75),
   round: (t) => 0.44 * bulge(t, 0.8, 0.6),
   thin: (t) => 0.05 * bulge(t, 1, 0.5),
+  tooth: (t) => 0.026 * bulge(t, 0.7, 0.6),
   linear: (t) => 0.062 * bulge(Math.min(1, t * 0.97 + 0.03), 0.62, 0.62),
   lance: (t) => 0.1 * bulge(t, 0.72, 0.9),
   ovate: (t) => 0.23 * bulge(t, 0.62, 0.9) * (1 + 0.05 * Math.sin(t * 46)),
@@ -20,7 +31,7 @@ const WIDTH: Record<Blade, (t: number) => number> = {
   leaflet: (t) => 0.25 * bulge(t, 0.8, 0.8),
   lobe: (t) => 0.13 * bulge(t, 1.25, 0.7),
 };
-const PARALLEL: ReadonlySet<Blade> = new Set(['thin', 'linear', 'grass']);
+const PARALLEL: ReadonlySet<Blade> = new Set(['thin', 'linear', 'grass', 'tooth']);
 
 export interface Growth {
   readonly from: number;
@@ -83,10 +94,11 @@ export function blade(
     phase,
   });
 
-  const w = Math.min(0.5, 0.2 + length * 0.006);
+  // under a lens the same nib leaves a finer line
+  const w = g.close ? 0.17 : kind === 'tooth' ? 0.24 : Math.min(0.5, 0.2 + length * 0.006);
   const lower = right > 0 ? -1 : 1;
   // shade lies on the lower half, in short curved strokes that follow the blade round
-  const gap = g.close ? 0.42 : kind === 'thin' || length < 9 ? 1.6 : 1;
+  const gap = g.close ? 0.2 : kind === 'thin' || length < 9 ? 1.6 : 1;
   const strokes = Math.floor(length / gap);
   for (let i = 1; i < strokes; i++) {
     const t = i / strokes;
@@ -95,19 +107,23 @@ export function blade(
     const t1 = Math.min(1, t + 0.02 + r() * 0.012);
     s.stroke(
       [edge(t, lower, 0.98), edge((t + t1) / 2, lower, (inner + 1) / 2), edge(t1, lower, inner)],
-      w * 0.34,
+      w * (g.close ? 0.5 : 0.34),
       mark(t, t1, 0.24),
       0.1,
     );
   }
 
   if (PARALLEL.has(kind)) {
-    const shares = g.close ? [0.18, 0.36, 0.54, 0.7, 0.85] : kind === 'thin' ? [] : [0.42];
+    const shares = g.close
+      ? [0.09, 0.19, 0.28, 0.38, 0.47, 0.57, 0.66, 0.75, 0.84, 0.92]
+      : kind === 'thin'
+        ? []
+        : [0.42];
     for (const q of shares)
       for (const side of [1, -1])
         s.stroke(
           line(side, q, 0.02, 0.97 - q * 0.12),
-          w * (g.close ? 0.3 : 0.26),
+          w * (g.close ? ((q * 20) % 4 < 2 ? 0.55 : 0.28) : 0.26),
           mark(0.02, 0.97 - q * 0.12, 0.1),
           0.4,
         );
@@ -142,7 +158,7 @@ export function blade(
     const out = Math.atan2(q[1] - p[1], q[0] - p[0]) + side * (0.35 + r() * 0.5);
     s.stroke(
       sweep(p[0], p[1], out, 0.7 + r() * (g.close ? 1.5 : 0.9), (r() - 0.5) * 0.7, 4),
-      0.06,
+      g.close ? 0.045 : 0.06,
       mark(t, t, 0.26),
       0.12,
     );

@@ -130,7 +130,7 @@ float circle(float d) { return clamp((d - uLens.z) / d * uBlur.x, -uBlur.y, uBlu
 vec3 agx(vec3 c) {
   // a gentle film shoulder: bright glints stay round instead of clipping to white
   c = max(vec3(0.), c);
-  c = c * (1. + c * .16) / (1. + c * .82);
+  c = c * (1. + c * .10) / (1. + c * .72);
   return pow(c, vec3(1. / 2.2));
 }
 void main() {
@@ -257,6 +257,12 @@ export class SeedView {
           `#include <common>
 varying vec3 vCoat; varying vec3 vCoatN;
 uniform float uEngrave, uCell; uniform vec4 uFront; uniform sampler2D uGrit;
+float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
 vec3 grit(vec3 p) {
   vec3 n = abs(vCoatN); n /= n.x + n.y + n.z;
   return (texture2D(uGrit, p.yz).xyz * n.x + texture2D(uGrit, p.zx).xyz * n.y + texture2D(uGrit, p.xy).xyz * n.z);
@@ -266,14 +272,25 @@ float rule(float x, float w) { float fw = max(fwidth(x), 1e-5); float d = abs(fr
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-vec3 g1 = grit(vCoat * 1.7), g2 = grit(vCoat * 4.3 + .31);
-float cavity = vColor.a;
-roughnessFactor = clamp(roughnessFactor * (.72 + .7 * g1.z) + (1. - cavity) * .3, .08, 1.);`,
+vec3 g1 = grit(vCoat * 1.7);
+float cavity = vColor.a, patchy = n3(vCoat * 3.1), cells = n3(vCoat * 62.), grain = n3(vCoat * 25. + 7.);
+// raised parts have been rubbed smooth, hollows keep their dust
+roughnessFactor = clamp(roughnessFactor * (.72 + .5 * patchy + .3 * cells) + (1. - cavity) * .35, .1, 1.);
+diffuseColor.rgb *= .74 + .5 * patchy + .16 * (grain - .5);
+float dust = smoothstep(.62, .86, n3(vCoat * 19. + 3.) * .6 + n3(vCoat * 5. + 11.) * .5) * (1.15 - cavity * .55);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .39, .34), dust * .34);
+roughnessFactor = mix(roughnessFactor, .95, dust * .7);`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-normal = normalize(normal + (vec3(g1.xy + g2.xy, g1.y + g2.x) - 1.) * .22);`,
+{
+  // the relief of single coat cells, too fine for the mesh
+  float bump = (cells * .5 + grain + patchy * 1.4) * uFront.y;
+  vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), rx = cross(dy, normal), ry = cross(normal, dx);
+  float det = dot(dx, rx);
+  normal = normalize(abs(det) * normal - sign(det) * (dFdx(bump) * rx + dFdy(bump) * ry));
+}`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -375,7 +392,12 @@ if (uEngrave > 0.) {
     s.updateProjectionMatrix();
     const px = res.y / pose.view.height;
     (this.pen.uEngrave as IUniform).value = pose.engrave;
-    (this.pen.uFront as IUniform<Vector4>).value.x = pose.engrave * 2.6 - 0.35;
+    (this.pen.uFront as IUniform<Vector4>).value.set(
+      pose.engrave * 2.6 - 0.35,
+      this.reach * 0.02,
+      0,
+      0,
+    );
     // about nine device pixels between lines, whatever the zoom
     (this.pen.uCell as IUniform).value = Math.min(
       46,

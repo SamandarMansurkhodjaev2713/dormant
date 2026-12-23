@@ -31,11 +31,16 @@ const dayAt = (depth: number): number => {
 function roots(s: Sheet): { tip: Point; angle: number } {
   const r = s.random;
   const line: Point[] = [[0, -0.9]];
-  let a = -1.57;
-  for (let d = 0.9; d < 116; d += 1.1) {
-    a = -1.57 + (a + 1.57) * 0.82 + (r() - 0.5) * 0.34;
+  const turns = [r() * 6.28, r() * 6.28, r() * 6.28] as const;
+  for (let d = 0.9; d < 118; d += 0.5) {
+    // it feels its way round grains: slow bends deep down, small ones near the seed
+    const a =
+      -1.57 +
+      0.4 * Math.sin(d * 0.23 + turns[0]) * Math.min(1, d / 14) +
+      0.2 * Math.sin(d * 0.71 + turns[1]) * Math.min(1, d / 5) +
+      0.09 * Math.sin(d * 1.9 + turns[2]);
     const p = line[line.length - 1] as Point;
-    line.push([p[0] + Math.cos(a) * 1.1, p[1] + Math.sin(a) * 1.1]);
+    line.push([p[0] + Math.cos(a) * 0.5, p[1] + Math.sin(a) * 0.5]);
   }
   const share = (y: number): number => Math.min(1, Math.max(0, (-y - 0.9) / 115));
 
@@ -95,7 +100,7 @@ function roots(s: Sheet): { tip: Point; angle: number } {
   };
   for (let i = 0; i < 40; i++) {
     const y = -(7 + (i / 40) * 100 + r() * 2);
-    const p = line[Math.round(-y / 1.1)] ?? at(line, share(y));
+    const p = at(line, share(y));
     const born = dayAt(-y) + 1.5;
     lateral(
       p,
@@ -112,8 +117,8 @@ function roots(s: Sheet): { tip: Point; angle: number } {
   const side = sweep(start[0], start[1], -0.62, 15, -0.5, 60);
   const tip = at(side, 1);
   const q = at(side, 0.95);
-  for (let i = 0; i < 420; i++) {
-    const t = 0.42 + r() * 0.44;
+  for (let i = 0; i < 900; i++) {
+    const t = 0.3 + r() * 0.56;
     const p = at(side, t);
     const b = at(side, Math.min(1, t + 0.02));
     const way = Math.atan2(b[1] - p[1], b[0] - p[0]);
@@ -125,11 +130,11 @@ function roots(s: Sheet): { tip: Point; angle: number } {
         p[0] - Math.sin(way) * 0.4 * sgn,
         p[1] + Math.cos(way) * 0.4 * sgn,
         way + sgn * (1.25 + r() * 0.5),
-        0.3 + ripe * (0.7 + r() * 2.1),
-        (r() - 0.5) * 1.5,
-        9,
+        0.3 + ripe * (0.9 + r() * 2.7),
+        (r() - 0.5) * 2.2,
+        11,
       ),
-      0.055,
+      0.028,
       { from: born, to: born + 0.5, kind: Kind.Scratch },
       0.55,
     );
@@ -169,13 +174,14 @@ export function draw(a: Accession): Drawing {
   const cot = grass ? GROUND : 33;
   const TOPS: readonly (readonly [number, number])[] = [
     [2.6, 0.8],
-    [4, 20],
+    // up to the first leaves it is all there from the start: the shader unbends and stretches it
+    ...(grass ? ([[4, 20]] as const) : ([[3, cot - 0.01]] as const)),
     [6, cot],
     [9, 45],
     [39, 74],
     [69, H * 0.52],
     [99, H * 0.7],
-    [129, H],
+    [121, H],
     [189, H],
   ];
   const risen = (y: number): number => {
@@ -184,7 +190,7 @@ export function draw(a: Accession): Drawing {
       const [d0, y0] = TOPS[i - 1] as readonly [number, number];
       if (y <= y1 && y1 > y0) return d0 + ((d1 - d0) * Math.max(0, y - y0)) / (y1 - y0);
     }
-    return 129;
+    return 121;
   };
 
   const nodes: { x: number; y: number; side: number; day: number }[] = [];
@@ -244,7 +250,7 @@ export function draw(a: Accession): Drawing {
           1.57 - side * 1.12,
           a.cotyledon === 'thin' ? 20 : 15.5,
           a.cotyledon === 'none' ? 'oval' : a.cotyledon,
-          { from: 4.7 + side * 0.15, to: 6 },
+          { from: 2.6, to: 3 },
         );
       });
   }
@@ -337,12 +343,12 @@ export function draw(a: Accession): Drawing {
         throat[0],
         throat[1] + 1,
         1.57 + 0.63 + i * 1.2566,
-        30,
-        'thin',
-        { from: 148, to: 154 },
+        29,
+        'tooth',
+        { from: 147, to: 151 },
         0.35,
       );
-  flower(s, a.flower, throat[0], throat[1], 1.15, { from: 149, to: 159, close: true });
+  flower(s, a.flower, throat[0], throat[1], 1.15, { from: 147.5, to: 155.5, close: true });
 
   const mid = hero?.mid ?? stem;
   const c = at(mid, 0.42);
@@ -380,7 +386,7 @@ function capsule(s: Sheet, a: Accession, p: Point): void {
   s.body(
     line,
     (t) =>
-      (pod ? 5 : 1.6 + 9 * Math.sin(Math.PI * (0.08 + t * 0.74)) ** 0.8) *
+      (pod ? 5 : 1 + 10 * Math.sin(Math.PI * (0.02 + t * 0.78)) ** 0.75) *
       (pod ? Math.sin(Math.PI * (0.06 + t * 0.9)) ** 0.5 : 1),
     { ...g, kind: Kind.Stem, flex: 1 },
   );
