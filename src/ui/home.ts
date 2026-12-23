@@ -1,0 +1,251 @@
+import { ACCESSIONS, type Accession, accession } from '../content/accessions';
+import { numeral } from '../drawing/numerals';
+import type { Input, Stage } from '../gl/stage';
+import { dateOf } from '../state/days';
+import { choose, current, firstDay, inkedDay } from '../state/sheet';
+import { read, write } from '../state/store';
+import { Cabinet } from './cabinet';
+import { all, calm, one, put, root, words } from './dom';
+
+/** The sheet itself: ties scroll, hand and calendar to the drawing. */
+export class Home {
+  private readonly canvas = one<HTMLCanvasElement>('canvas.sheet');
+  private readonly acts = all('.act');
+  private plant = current();
+  private stage: Stage | undefined;
+  private tops: number[] = [];
+  private heights: number[] = [];
+  private screen = { w: innerWidth, h: innerHeight };
+  private shown = -1;
+  private last = 0;
+  private drawn = 0;
+  private running = false;
+  private readonly input: Input = {
+    time: 0,
+    inked: inkedDay(this.plant),
+    hand: { x: 0, y: 0, speed: 0, on: false },
+    reduced: calm.matches,
+  };
+
+  private readonly cabinet = new Cabinet();
+
+  constructor(
+    private readonly sound: {
+      scratch(speed: number): void;
+      knock(open: boolean): void;
+      tap(): void;
+    },
+  ) {
+    this.describe();
+    this.measure();
+    new ResizeObserver(() => {
+      this.measure();
+      this.stage?.resize();
+      this.wake();
+    }).observe(document.body);
+    addEventListener('scroll', () => this.scroll(), { passive: true });
+    addEventListener('pointermove', (e) => this.point(e), { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => (this.input.hand.on = false));
+    document.addEventListener('visibilitychange', () => this.wake());
+    calm.addEventListener('change', () => {
+      this.input.reduced = calm.matches;
+      this.wake();
+    });
+    this.hand();
+    one('.another').addEventListener('click', () => void this.another());
+    this.sign();
+    this.scroll();
+  }
+
+  async open(): Promise<void> {
+    const { Stage } = await import('../gl/stage');
+    const stage = new Stage(this.canvas, root());
+    await stage.load(this.plant);
+    this.stage = stage;
+    if (!read('seen', false, 'sessionStorage') && !calm.matches && scrollY < 40) this.fall(stage);
+    write('seen', true, 'sessionStorage');
+    document.documentElement.classList.add('live');
+    this.wake();
+  }
+
+  private fall(stage: Stage): void {
+    stage.fall();
+    setTimeout(() => this.sound.tap(), 930);
+  }
+
+  private measure(): void {
+    this.screen = { w: innerWidth, h: this.canvas.clientHeight || innerHeight };
+    this.tops = this.acts.map((a) => a.offsetTop);
+    this.heights = this.acts.map((a) => a.offsetHeight);
+    this.scroll();
+  }
+
+  private scroll(): void {
+    const y = scrollY + this.screen.h * 0.5;
+    let i = this.acts.length - 1;
+    while (i > 0 && y < (this.tops[i] ?? 0)) i--;
+    const local = Math.min(1, (y - (this.tops[i] ?? 0)) / (this.heights[i] ?? 1));
+    // the first act starts in the middle of its hold: nothing to arrive from
+    this.input.time = i + local;
+    const on = local > 0.16 && local < 0.86 ? i : i === 0 && local <= 0.16 ? 0 : -1;
+    // the page corners sit on the wash for a while
+    document.documentElement.classList.toggle(
+      'deep',
+      this.input.time > 1.45 && this.input.time < 4.04,
+    );
+    if (on !== this.shown) {
+      this.acts.forEach((a, k) => a.classList.toggle('on', k === on));
+      this.shown = on;
+    }
+    this.wake();
+  }
+
+  private point(e: PointerEvent): void {
+    const { hand } = this.input;
+    if (e.pointerType === 'mouse' || e.buttons) {
+      hand.speed = hand.on ? e.movementX * 60 : 0;
+      hand.on = true;
+    }
+    hand.x = e.clientX;
+    hand.y = e.clientY;
+    this.wake();
+  }
+
+  /** Dragging turns the seed. A click, which is a drag that went nowhere, wakes it. */
+  private hand(): void {
+    const button = one<HTMLButtonElement>('.hand');
+    let from: { x: number; y: number; moved: number } | undefined;
+    button.addEventListener('pointerdown', (e) => {
+      from = { x: e.clientX, y: e.clientY, moved: 0 };
+      button.setPointerCapture(e.pointerId);
+    });
+    button.addEventListener('pointermove', (e) => {
+      if (!from) return;
+      const dx = e.clientX - from.x;
+      const dy = e.clientY - from.y;
+      from = { x: e.clientX, y: e.clientY, moved: from.moved + Math.abs(dx) + Math.abs(dy) };
+      this.stage?.turn(dx, dy);
+      this.wake();
+    });
+    const end = (): void => this.stage?.release();
+    button.addEventListener('pointerup', end);
+    button.addEventListener('pointercancel', () => {
+      from = undefined;
+      end();
+    });
+    button.addEventListener('click', () => {
+      const still = (from?.moved ?? 0) < 8;
+      from = undefined;
+      if (still) this.go(1);
+    });
+    button.addEventListener('keydown', (e) => {
+      const way = {
+        ArrowLeft: [-26, 0],
+        ArrowRight: [26, 0],
+        ArrowUp: [0, -26],
+        ArrowDown: [0, 26],
+      }[e.key];
+      if (!way) return;
+      e.preventDefault();
+      this.stage?.turn(way[0] ?? 0, way[1] ?? 0);
+      this.stage?.release();
+      this.wake();
+    });
+  }
+
+  private go(act: number): void {
+    const top = (this.tops[act] ?? 0) + (this.heights[act] ?? 0) * 0.62 - this.screen.h * 0.5;
+    scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+
+  private async another(): Promise<void> {
+    const i = ACCESSIONS.findIndex((a) => a.id === this.plant.id);
+    await this.plantSeed(ACCESSIONS[(i + 1) % ACCESSIONS.length]?.id ?? '');
+  }
+  private async plantSeed(id: string): Promise<void> {
+    this.plant = accession(id);
+    choose(this.plant);
+    this.input.inked = inkedDay(this.plant);
+    this.describe();
+    await this.stage?.load(this.plant);
+    if (!calm.matches && this.stage) this.fall(this.stage);
+    history.replaceState(history.state, '', location.pathname);
+    this.wake();
+  }
+
+  /** The last thing on the sheet: a name typed here is on the drawer when it closes. */
+  private sign(): void {
+    const form = one<HTMLFormElement>('.sign');
+    const input = one<HTMLInputElement>('input', form);
+    const line = one('.shut-line', form);
+    input.value = read('name', '');
+    this.cabinet.name(input.value);
+    input.addEventListener('input', () => {
+      this.cabinet.name(input.value);
+      void this.cabinet.shut(false);
+      line.textContent = '';
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) {
+        input.focus();
+        return;
+      }
+      write('name', name);
+      this.sound.knock(false);
+      void this.cabinet.shut(true).then(() => {
+        line.textContent = put(line.dataset.text ?? '', { name });
+        one('.after', form).hidden = false;
+      });
+    });
+  }
+
+  /** Writes the facts of the chosen seed, and the real dates, into the text. */
+  describe(): void {
+    const w = words();
+    const a: Accession = this.plant;
+    const facts = w.facts[a.id];
+    const fact = (key: string, text: string): void => {
+      one(`[data-f=${key}]`).textContent = text;
+    };
+    fact('latin', a.latin);
+    fact('name', facts?.name ?? '');
+    fact('place', facts?.place ?? '');
+    fact('id', a.id);
+    fact('viable', String(a.viable));
+    one('.year').innerHTML = `<b class="vh">${a.year}</b>${numeral(a.year)}`;
+    const first = firstDay(a);
+    const inked = this.input.inked;
+    const format = new Intl.DateTimeFormat(w.locale, { day: 'numeric', month: 'long' });
+    for (const act of this.acts) {
+      const day = Number(act.dataset.day);
+      const line = act.querySelector('.when');
+      if (!line || !day) continue;
+      const date = format.format(dateOf(first, day));
+      line.textContent = (day === inked ? w.today : day < inked ? w.inked : w.penned).replace(
+        '{date}',
+        date,
+      );
+      act.classList.toggle('penned', day > inked);
+    }
+  }
+
+  private wake(): void {
+    if (this.running || !this.stage || document.hidden) return;
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame(this.tick);
+  }
+  private readonly tick = (now: number): void => {
+    const dt = Math.max(0, (now - this.last) / 1000);
+    this.last = now;
+    const before = this.drawn;
+    const more = this.stage?.frame(dt, this.input) ?? false;
+    this.drawn = this.stage?.drawn ?? 0;
+    this.sound.scratch(Math.min(1, Math.abs(this.drawn - before) * 6));
+    this.input.hand.speed *= Math.exp(-dt * 7);
+    this.running = more && !document.hidden;
+    if (this.running) requestAnimationFrame(this.tick);
+  };
+}

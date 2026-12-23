@@ -1,0 +1,237 @@
+import { ACCESSIONS, FIRST } from '../content/accessions';
+import type { Content } from '../content/en';
+import { numeral } from '../drawing/numerals';
+import { ORDER } from '../motion/acts';
+
+export type Page = 'home' | 'catalogue' | 'adopt' | 'vault' | 'letters' | 'lost';
+type ActId = (typeof ORDER)[number];
+const FILES: Record<Page, string> = {
+  home: './',
+  catalogue: 'catalogue.html',
+  adopt: 'adopt.html',
+  vault: 'vault.html',
+  letters: 'letters.html',
+  lost: '404.html',
+};
+
+interface Context {
+  readonly t: Content;
+  readonly page: Page;
+  /** From this file to the site root: './' or '../'. */
+  readonly root: string;
+}
+const put = (text: string, values: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
+
+const seal = (href: string, text: string, extra = ''): string =>
+  `<a class="seal" href="${href}"${extra}><i aria-hidden="true"></i><span>${text}</span></a>`;
+const other = ({ t, page }: Context): string =>
+  `${t.lang === 'ru' ? '../' : 'ru/'}${page === 'home' ? '' : FILES[page]}`;
+
+const header = (c: Context): string => {
+  const { t } = c;
+  return `<header class="top">
+<a class="skip" href="${FILES.adopt}">${t.skip}</a>
+<a class="word" href="./">Dormant</a>
+<a class="lang" href="${other(c)}" lang="${t.other.lang}" hreflang="${t.other.lang}" data-lang="${t.other.lang}">${t.other.label}</a>
+<button type="button" class="pull" data-menu aria-haspopup="dialog" aria-expanded="false" aria-controls="drawer"><span>${t.menu.open}</span></button>
+</header>`;
+};
+
+const PACKETS: readonly (readonly [
+  Page,
+  'sheet' | 'catalogue' | 'adopt' | 'vault' | 'letters',
+  number,
+])[] = [
+  ['home', 'sheet', 0],
+  ['catalogue', 'catalogue', 1],
+  ['adopt', 'adopt', 2],
+  ['vault', 'vault', 3],
+  ['letters', 'letters', 4],
+];
+/** The menu is one open drawer. Every packet in it is a page. */
+const drawer = ({ t, page, root }: Context): string => {
+  const picture = (name: string, cls: string): string =>
+    `<picture><source media="(max-width: 760px)" data-srcset="${root}img/${name}-t.webp"><img class="${cls}" data-src="${root}img/${name}-w.webp" alt="" decoding="async"></picture>`;
+  return `<dialog class="drawer" id="drawer" aria-label="${t.menu.label}"><div class="box">${picture('inside', 'layer')}
+<nav aria-label="${t.menu.label}"><ul>${PACKETS.map(([to, key, i]) => `<li style="--n:${i}"><a class="packet" href="${FILES[to]}"${to === page ? ' aria-current="page"' : ''}>${picture(`packet${i}`, 'layer')}<span>${t.menu[key]}</span></a></li>`).join('')}</ul></nav>
+<div class="face">${picture('front', 'layer')}<button type="button" class="shut">${t.menu.close}</button>
+<button type="button" class="sound plain" aria-pressed="false" data-on="${t.menu.on}" data-off="${t.menu.off}">${t.menu.sound}: <span>${t.menu.off}</span></button></div>
+</div></dialog>`;
+};
+
+/** How many screens tall each act is. */
+const LENGTH: Record<ActId, number> = {
+  seed: 1.5,
+  root: 1.9,
+  hair: 1.6,
+  soil: 2.1,
+  stem: 1.7,
+  today: 1.9,
+  leaf: 1.7,
+  wait: 1.5,
+  bud: 1.6,
+  flower: 2,
+  again: 1.7,
+};
+
+function act({ t }: Context, id: ActId): string {
+  const a = t.acts[id];
+  const day = 'day' in a ? a.day : 0;
+  const open = `<section class="act act-${id}" id="${id}" style="--len:${LENGTH[id]}"${day ? ` data-day="${day}"` : ''}>`;
+  if (id === 'seed') {
+    const s = t.species[FIRST.seed];
+    return `${open}<div class="say"><h1>${put(t.acts.seed.title, { year: `<span class="year" data-live><b class="vh">${FIRST.year}</b>${numeral(FIRST.year)}</span>` })}</h1>
+<p class="lead">${t.acts.seed.text}</p>
+<p class="go">${seal(FILES.adopt, t.care)}</p></div>
+<button type="button" class="hand" aria-label="${t.acts.seed.turnLabel}"></button>
+<div class="tag"><p class="latin" lang="la" data-f="latin">${FIRST.latin}</p>
+<p><span data-f="name">${s.name}</span>, <span data-f="place">${s.place}</span></p>
+<p>${t.label.number} <span data-f="id">${FIRST.id}</span>, <span data-f="viable">${FIRST.viable}</span>% ${t.label.viable}</p>
+<p><button type="button" class="plain another">${t.acts.seed.another}</button></p></div>
+<p class="hint">${t.acts.seed.turn}</p></section>`;
+  }
+  const figure = day
+    ? `<p class="day"><span>${t.day}</span> <b class="vh">${day}</b>${numeral(day)}</p>`
+    : '';
+  const go =
+    id === 'wait' || id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
+  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p>${a.text}</p>${day ? '<p class="when" data-live></p>' : ''}${go}</div></section>`;
+}
+
+const cabinet = (nobody: string): string =>
+  `<div class="cabinet" aria-hidden="true"><div class="wall"><u></u><div class="front"><b data-live data-nobody="${nobody}">${nobody}</b><i></i></div></div></div>`;
+
+/** The sheet ends at the vault wall: one drawer is still open. */
+function closing({ t }: Context): string {
+  const a = t.acts.again;
+  return `<section class="closing">${cabinet(a.nobody)}<form class="sign" novalidate><h2>${a.ask}</h2><label for="drawer-name">${a.name}</label><input id="drawer-name" name="name" maxlength="18" autocomplete="off" aria-describedby="drawer-hint"><p class="small" id="drawer-hint">${a.hint}</p>
+<button type="submit" class="seal"><i aria-hidden="true"></i><span>${a.close}</span></button><p class="shut-line" role="status" data-live data-text="${a.shut}"></p><p class="after" hidden>${seal(FILES.adopt, t.care)}</p></form></section>`;
+}
+
+/** Places on the bench, per cent of its width and height, by hand: seeds poured out, then nudged apart. */
+const BENCH: readonly (readonly [number, number])[] = [
+  [13, 20],
+  [34, 14],
+  [54, 22],
+  [82, 17],
+  [24, 47],
+  [46, 52],
+  [67, 46],
+  [90, 50],
+  [14, 80],
+  [38, 84],
+  [61, 79],
+  [84, 83],
+];
+const catalogue = ({ t, root }: Context): string => {
+  const c = t.catalogue;
+  return `<section class="page seeds"><h1>${c.title}</h1><p class="lead">${c.text}</p>
+<ul class="bench">${ACCESSIONS.map((a, i) => {
+    const s = t.species[a.seed];
+    const [x, y] = BENCH[i] ?? [50, 50];
+    const state = put(a.state === 'free' ? c.free : a.state === 'kept' ? c.kept : c.waking, {
+      by: a.keeper,
+    });
+    return `<li style="--x:${x};--y:${y};--mm:${a.size}"><a href="./?no=${a.id}" data-id="${a.id}"><img src="${root}img/seed-${a.seed}.webp" width="640" height="640" alt="" loading="lazy" decoding="async"><span class="what"><i lang="la">${a.latin}</i><b>${s.name}</b><span>${s.place}, ${a.year}. <span class="state" data-live data-yours="${c.yours}">${state}</span></span><span class="note">${s.note}</span></span></a></li>`;
+  }).join('')}</ul><p class="bar" aria-hidden="true"><i></i>${c.bar}</p></section>`;
+};
+
+const adopt = ({ t }: Context): string => {
+  const f = t.adopt;
+  const free = ACCESSIONS.filter((a) => a.state === 'free')
+    .map((a) => a.id)
+    .join(', ');
+  const errors = { ...f.errors, seed: put(f.errors.seed, { free }) };
+  const field = (id: string, label: string, input: string, hint = ''): string =>
+    `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<p class="small" id="${id}-hint">${hint}</p>` : ''}<p class="error" id="${id}-error" role="alert" data-live></p></div>`;
+  return `<section class="page care"><div class="words"><h1>${f.title}</h1><p class="lead">${f.text}</p>
+<form class="adopt" novalidate data-errors="${JSON.stringify(errors).replaceAll('"', '&quot;')}">
+${field('seed', f.seed, `<select id="seed" name="seed" aria-describedby="seed-error">${ACCESSIONS.map((a) => `<option value="${a.id}">${a.id}, ${t.species[a.seed].name}</option>`).join('')}</select>`)}
+${field('name', f.name, '<input id="name" name="name" maxlength="18" autocomplete="off" required aria-describedby="name-hint name-error">', f.nameHint)}
+${field('mail', f.mail, '<input id="mail" name="mail" type="email" autocomplete="email" inputmode="email" required aria-describedby="mail-error">')}
+<label class="check"><input type="checkbox" id="gift" name="gift"><span>${f.gift}</span></label>
+<div class="for" hidden>${field('to', f.to, '<input id="to" name="to" autocomplete="off" aria-describedby="to-error">')}</div>
+<p>${f.terms}</p>
+<p class="error" id="pay-error" role="alert" tabindex="-1" data-live></p>
+<button type="submit" class="seal" data-busy="${f.busy}"><i aria-hidden="true"></i><span>${f.send}</span></button>
+<p class="demo">${f.demo}</p>
+<label class="check"><input type="checkbox" name="decline"><span>${f.decline}</span></label></form>
+<div class="done" tabindex="-1" hidden><h2>${f.doneTitle}</h2><p class="lead" data-live data-self="${f.done}" data-gift="${f.doneGift}"></p><p class="go">${seal('./', f.see)}</p><p><button type="button" class="plain undo">${f.undo}</button></p></div></div>
+${cabinet(f.nobody)}</section>`;
+};
+
+const vault = ({ t, root }: Context): string => {
+  const v = t.vault;
+  return `<section class="page aisle"><figure><img src="${root}img/aisle.webp" width="1920" height="1200" alt="" fetchpriority="high"></figure><div class="over"><h1>${v.title}</h1><p class="lead">${v.text}</p></div>
+<ul class="facts">${v.facts.map((f) => `<li><p class="big"><b class="vh">${f.figure} ${f.unit}</b>${numeral(f.figure)}<span aria-hidden="true">${f.unit}</span></p><p>${f.text}</p></li>`).join('')}</ul><p class="small">${v.source}</p></section>`;
+};
+
+const letters = ({ t }: Context): string => {
+  const l = t.letters;
+  return `<section class="page log"><h1>${l.title}</h1><p class="lead">${l.text}</p>
+<ol>${Object.entries(l.stages)
+    .map(
+      ([day, text]) =>
+        `<li data-day="${day}"><b>${t.day} ${day}</b><span class="date" data-live></span><span>${text}</span></li>`,
+    )
+    .join('')}</ol>
+<div class="letter"><h2>${l.sampleTitle}</h2>${l.sample.map((p) => `<p>${p}</p>`).join('')}<p class="signed">${l.signed}</p></div></section>`;
+};
+
+const lost = ({ t }: Context): string =>
+  `<section class="page lost"><div class="empty" aria-hidden="true"></div><h1>${t.lost.title}</h1><p class="lead">${t.lost.text}</p><p class="go">${seal('./', t.lost.back)}</p></section>`;
+
+const BODY: Record<Page, (c: Context) => string> = {
+  home: (c) =>
+    `<canvas class="sheet" aria-hidden="true"></canvas>\n<main id="main">${ORDER.map((id) => act(c, id)).join('\n')}\n${closing(c)}</main>`,
+  catalogue: (c) => `<main id="main">${catalogue(c)}</main>`,
+  adopt: (c) => `<main id="main">${adopt(c)}</main>`,
+  vault: (c) => `<main id="main">${vault(c)}</main>`,
+  letters: (c) => `<main id="main">${letters(c)}</main>`,
+  lost: (c) => `<main id="main">${lost(c)}</main>`,
+};
+
+const footer = ({ t, page }: Context): string => {
+  const rest = PACKETS.filter(([to]) => to !== page);
+  return `<footer class="foot"><nav aria-label="Dormant">${rest.map(([to, key]) => `<a href="${FILES[to]}">${t.menu[key]}</a>`).join('')}</nav><p>${t.foot.line}</p><p><a href="mailto:${t.foot.mail}">${t.foot.mail}</a></p></footer>`;
+};
+
+/** Sends a first visit from a Russian browser to the Russian pages. A choice made by hand always wins. */
+const LANGUAGE = `(function(){var d=document.documentElement;d.classList.add('js');var k='dormant:lang',s,c;try{s=localStorage;c=s.getItem(k)}catch(e){return}
+if(!c&&d.lang==='en'&&d.dataset.page!=='lost'&&/^ru/i.test(navigator.language||'')&&!/[?&]lang=/.test(location.search)){try{s.setItem(k,'"ru"')}catch(e){}location.replace('ru/'+(location.pathname.split('/').pop()||'')+location.search+location.hash)}})()`;
+/** GitHub Pages shows this file at any wrong address, however deep, so relative paths need a fixed start. */
+const BASE = `(function(){var p=location.pathname.split('/'),b=location.hostname.endsWith('github.io')?'/'+p[1]+'/':'/';document.write('<base href="'+b+(document.documentElement.lang==='ru'?'ru/':'')+'">')})()`;
+
+export function render(shell: string, t: Content, page: Page): string {
+  const root = t.lang === 'ru' ? '../' : './';
+  const c: Context = { t, page, root };
+  const title = page === 'home' ? t.title : page === 'lost' ? t.lost.doc : t[page].doc;
+  const head = `<title>${title}</title>
+<meta name="description" content="${t.description}">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${t.description}"><meta property="og:type" content="website">
+<link vite-ignore rel="alternate" hreflang="${t.other.lang}" href="${other(c) || './'}">
+<script>${LANGUAGE}</script>`;
+  const words = {
+    locale: t.locale,
+    inked: t.inked,
+    penned: t.penned,
+    today: t.today,
+    passed: t.acts.today.passed,
+    facts: Object.fromEntries(ACCESSIONS.map((a) => [a.id, t.species[a.seed]])),
+  };
+  const body = `${header(c)}
+${BODY[page](c)}
+${footer(c)}
+${drawer(c)}
+<p class="vh" role="status" id="spoken"></p>
+<script type="application/json" id="words">${JSON.stringify(words).replaceAll('<', '\\u003c')}</script>`;
+  return shell
+    .replace('<html>', `<html lang="${t.lang}" data-page="${page}" data-root="${root}">`)
+    .replace(
+      '<meta charset="utf-8">',
+      (m) => m + (page === 'lost' ? `<script>${BASE}</script>` : ''),
+    )
+    .replace('<!--head-->', () => head)
+    .replace('<!--body-->', () => body);
+}
