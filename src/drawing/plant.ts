@@ -198,7 +198,8 @@ export function draw(a: Accession, pressed = false): Drawing {
 
   const nodes: { x: number; y: number; side: number; day: number }[] = [];
   const stem: Point[] = [];
-  for (let y = 0.8; y <= H; y += 1.25) stem.push([sx(y), y]);
+  // closer points where the seedling bends double, or the bend has corners
+  for (let y = 0.8; y <= H; y += y > cot - 9 && y < cot + 1 ? 0.35 : 1.25) stem.push([sx(y), y]);
   // into the base of the flower, not up to it
   stem.push([sx(H), H + 0.9]);
   const drawStem = (): void => {
@@ -206,7 +207,7 @@ export function draw(a: Accession, pressed = false): Drawing {
       stem,
       (t) => 1.75 * (0.8 + 0.35 * Math.sin(Math.PI * Math.min(1, t * 1.4 + 0.1))) * (1 - 0.35 * t),
       { from: 2.6, to: 129, kind: Kind.Stem },
-      (t) => risen(0.8 + t * (H - 0.8)),
+      (t) => risen(at(stem, t)[1]),
     );
     if (a.leaf === 'linear' || a.leaf === 'pinnate')
       for (let i = 0; i < H * 3.4; i++) {
@@ -219,9 +220,9 @@ export function draw(a: Accession, pressed = false): Drawing {
             1.57 - side * (0.9 + r() * 0.7),
             0.7 + r() * 1.5,
             side * r() * 0.9,
-            4,
+            9,
           ),
-          0.07,
+          0.075,
           { from: risen(y) + 0.4, to: risen(y) + 1 },
           0.1,
         );

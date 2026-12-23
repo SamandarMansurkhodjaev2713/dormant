@@ -425,7 +425,9 @@ export class Stage {
     if (share.since > 2 && this.frames >= 90) {
       const late = this.costs.toSorted()[80] ?? 0;
       const still = Math.abs(input.time - this.time) < 0.001;
-      if (late > 0.0215 && late < 0.2 && share.goal > 0.6) share.goal -= 0.1;
+      // a pen line has to stay a pen line: never below one and a quarter pixels to a point of the page
+      const least = Math.max(0.6, Math.min(1, 1.25 / this.renderer.getPixelRatio()));
+      if (late > 0.0215 && late < 0.2 && share.goal - 0.1 >= least) share.goal -= 0.1;
       else if (still && late < 0.0125 && share.goal < 1) share.goal += 0.05;
       else return this.approach(step);
       share.since = 0;

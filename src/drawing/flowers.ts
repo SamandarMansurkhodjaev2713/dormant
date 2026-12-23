@@ -298,7 +298,14 @@ export function calyx(
     const side = r() < 0.5 ? 1 : -1;
     const w = k * (1.2 + 2.2 * Math.sin(Math.PI * (0.12 + t * 0.7)) ** 1.2);
     s.stroke(
-      sweep(x + side * w, y + h * t, 1.57 - side * (0.7 + r() * 0.4), 1 + r() * 1.6, side * 0.4, 4),
+      sweep(
+        x + side * w,
+        y + h * t,
+        1.57 - side * (0.7 + r() * 0.4),
+        1 + r() * 1.6,
+        side * 0.55,
+        9,
+      ),
       0.07,
       { from: to - 1, to, flex: 1.2 * k },
       0.1,

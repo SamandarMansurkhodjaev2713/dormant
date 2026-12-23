@@ -162,7 +162,7 @@ export function blade(
     const q = edge(Math.min(1, t + 0.02), side, 1);
     const out = Math.atan2(q[1] - p[1], q[0] - p[0]) + side * (0.35 + r() * 0.5);
     s.stroke(
-      sweep(p[0], p[1], out, 0.7 + r() * (g.close ? 1.5 : 0.9), (r() - 0.5) * 0.7, 4),
+      sweep(p[0], p[1], out, 0.7 + r() * (g.close ? 1.5 : 0.9), (r() - 0.5) * 0.9, 9),
       g.close ? 0.045 : 0.06,
       mark(t, t, 0.26),
       0.12,
