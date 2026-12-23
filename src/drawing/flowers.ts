@@ -27,8 +27,8 @@ const COROLLAS: Partial<Record<FlowerKind, Corolla>> = {
   cockle: {
     count: 5,
     reach: 17.5,
-    half: (u) => 0.055 + 0.5 * u ** 1.5 * (1 - 0.1 * u ** 6),
-    notch: 0.09,
+    half: (u) => 0.05 + 0.55 * Math.sin(Math.PI * 0.62 * u) ** 1.35,
+    notch: 0.07,
     ripple: 0.05,
     rise: 0.42,
     tilt: 0.88,
@@ -87,7 +87,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
     const wave = r() * 6.28;
     const lean = (r() - 0.5) * 0.12;
     const place = (u: number, v: number): Point => {
-      const tip = 1 - c.notch * Math.exp(-((v / 0.22) ** 2)) - 0.06 * v ** 4;
+      const tip = 1 - c.notch * Math.exp(-((v / 0.22) ** 2)) - 0.17 * Math.abs(v) ** 3.2;
       const l = (0.1 + u * tip) * R;
       const across = c.half(u) * R * v + lean * u * R;
       const X = Math.cos(azimuth) * l - Math.sin(azimuth) * across;
@@ -114,7 +114,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
           rail(v1),
           kind === Kind.Paper
             ? { from: start, to: start + span * 0.2, kind, flex, phase: azimuth }
-            : { from: start + span * 0.25, to: end + span * 0.25, kind, flex, phase: azimuth },
+            : { from: start + span * 0.15, to: end + span * 0.1, kind, flex, phase: azimuth },
           [v0, v1],
         );
       }
@@ -245,10 +245,54 @@ export function calyx(
   const h = 11 * k;
   s.body(
     Array.from({ length: 12 }, (_, i) => [x, y + (h * i) / 11] as Point),
-    (t) => k * (2.4 + 4.4 * Math.sin(Math.PI * (0.12 + t * 0.7)) ** 1.2),
+    (t) => k * (1.5 + 5.4 * Math.sin(Math.PI * (0.02 + t * 0.8)) ** 1.15),
     { from, to, kind: Kind.Stem, flex: 1.2 * k },
   );
   const r = s.random;
+  const wide = (t: number): number =>
+    (k / 2) * (1.5 + 5.4 * Math.sin(Math.PI * (0.02 + t * 0.8)) ** 1.15);
+  // ten ribs, five of them on this side
+  for (const v of [-0.62, -0.2, 0.24, 0.62, 0.86])
+    s.stroke(
+      Array.from({ length: 11 }, (_, i) => [x + v * wide(i / 10), y + (h * i) / 10] as Point),
+      0.17 * k,
+      { from, to: to - 1, flex: 1.2 * k },
+      0.35,
+    );
+  for (let i = 0; i < 34; i++) {
+    const v = 0.1 + r() * 0.85;
+    const t = 0.08 + r() * 0.8;
+    s.stroke(
+      [0, 0.03, 0.06].map((d) => [x + v * wide(t + d), y + h * (t + d)] as Point),
+      0.08 * k,
+      { from: to - 1, to, flex: 1.2 * k },
+      0.2,
+    );
+  }
+  // the petals are rolled up inside, and a little of them shows
+  if (open < 0.3) {
+    const tip = (side: number): Point[] =>
+      Array.from({ length: 9 }, (_, i) => {
+        const t = i / 8;
+        const w = 1.9 * Math.sin(Math.PI * (0.32 + t * 0.66)) * (1 + 0.12 * Math.sin(t * 9));
+        return [x + side * w * k + t * 0.5, y + h * 0.93 + t * 6.4 * k];
+      });
+    s.fill(tip(-1), tip(1), { from: to - 2, to: to - 1, kind: Kind.Paper, flex: 1.4 * k });
+    s.fill(tip(-1), tip(1), { from: to - 1, to, kind: Kind.Pigment, flex: 1.4 * k });
+    for (const v of [-0.95, -0.35, 0.3, 0.95]) {
+      const [a, b] = [tip(-1), tip(1)];
+      s.stroke(
+        a.map((p, i) => {
+          const q = b[i] ?? p;
+          const m = (v + 1) / 2 + 0.16 * Math.sin((i / 8) * 3 + v);
+          return [p[0] + (q[0] - p[0]) * Math.min(1, Math.max(0, m)), p[1]] as Point;
+        }),
+        0.12 * k,
+        { from: to - 1, to, flex: 1.4 * k },
+        0.2,
+      );
+    }
+  }
   for (let i = 0; i < 60; i++) {
     const t = r();
     const side = r() < 0.5 ? 1 : -1;
@@ -365,7 +409,7 @@ export function flower(
     });
     s.fill(left, right, {
       from: g.from + span * 0.35 + delay,
-      to: g.to - span * 0.1 + delay,
+      to: g.to - span * 0.25 + delay,
       kind: Kind.Pigment,
       flex,
       phase,

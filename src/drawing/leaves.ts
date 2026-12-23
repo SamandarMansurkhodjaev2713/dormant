@@ -38,6 +38,8 @@ export interface Growth {
   readonly to: number;
   /** Drawn for a lens: every vein, and the hairs. */
   readonly close?: boolean;
+  /** Stands next to a leaf drawn for a lens, so it needs the same thin nib. */
+  readonly fine?: boolean;
 }
 export interface BladeShape {
   readonly mid: Point[];
@@ -95,7 +97,13 @@ export function blade(
   });
 
   // under a lens the same nib leaves a finer line
-  const w = g.close ? 0.17 : kind === 'tooth' ? 0.24 : Math.min(0.5, 0.2 + length * 0.006);
+  const w = g.close
+    ? 0.17
+    : g.fine
+      ? 0.19
+      : kind === 'tooth'
+        ? 0.13
+        : Math.min(0.5, 0.2 + length * 0.006);
   const lower = right > 0 ? -1 : 1;
   // shade lies on the lower half, in short curved strokes that follow the blade round
   const gap = g.close ? 0.2 : kind === 'thin' || length < 9 ? 1.6 : 1;
@@ -116,9 +124,11 @@ export function blade(
   if (PARALLEL.has(kind)) {
     const shares = g.close
       ? [0.09, 0.19, 0.28, 0.38, 0.47, 0.57, 0.66, 0.75, 0.84, 0.92]
-      : kind === 'thin'
-        ? []
-        : [0.42];
+      : g.fine
+        ? [0.16, 0.34, 0.52, 0.7, 0.86]
+        : kind === 'thin'
+          ? []
+          : [0.42];
     for (const q of shares)
       for (const side of [1, -1])
         s.stroke(
@@ -141,13 +151,8 @@ export function blade(
   }
 
   s.stroke(mid.slice(0, -1), w * 1.1, { ...mark(0, 1, 0), from: g.from }, 0.12);
-  s.stroke(line(1, 1, 0, 1), w * (lower > 0 ? 1.25 : 0.8), { ...mark(0, 1, 0), from: g.from }, 0.4);
-  s.stroke(
-    line(-1, 1, 0, 1),
-    w * (lower < 0 ? 1.25 : 0.8),
-    { ...mark(0, 1, 0), from: g.from },
-    0.4,
-  );
+  s.stroke(line(1, 1, 0, 1), w * (lower > 0 ? 1.25 : 0.8), mark(0, 1), 0.4);
+  s.stroke(line(-1, 1, 0, 1), w * (lower < 0 ? 1.25 : 0.8), mark(0, 1), 0.4);
 
   const hairs = g.close ? Math.floor(length * 5) : kind === 'linear' ? Math.floor(length * 0.7) : 0;
   for (let i = 0; i < hairs; i++) {

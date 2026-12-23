@@ -28,7 +28,7 @@ void main() {
   if (uCot.y > 0. && uGrown < 6.6 && aDay > 2.5 && (kind < 3 || kind == 5)) {
     float e = mix(.12, 1., smoothstep(2.6, 6., uGrown)), bend = 2.9 * (1. - smoothstep(4.7, 6.3, uGrown));
     float top = uCot.y * e, L = min(7.5, top), a0 = top - L;
-    bool head = p.y > uCot.y - .5 || abs(p.x - uCot.x) > 4.;
+    bool head = p.y > uCot.y - .5 || (kind < 3 && aDay < 3.05 && p.y > uCot.y - 6. && abs(p.x - uCot.x) > 1.1);
     float s = head ? top : p.y * e, turn = bend * clamp((s - a0) / L, 0., 1.);
     vec2 up = vec2(sin(turn), cos(turn)), right = vec2(up.y, -up.x);
     vec2 arc = bend > .01 && s > a0 ? vec2(0., a0) + L / bend * vec2(1. - cos(turn), sin(turn)) : vec2(0., s);
@@ -41,6 +41,7 @@ void main() {
     dir = right * aDir.x + up * aDir.y;
   }
   float h = max(0., p.y - uGround), t = h / uTop;
+  if (kind == 9) h = t = 0.;   // paint on paper does not sway
   float lean = uWind * t * t * 20.;
   p.x += lean; p.y -= abs(lean) * t * .22;
   float calm = min(1., h * .2);
@@ -65,7 +66,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${PAPER}
-uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec3 uPigment;
+uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec3 uPigment; uniform vec3 uTrial; uniform vec2 uTip;
 in vec2 vWorld; in float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat in int vKind;
 out vec4 o;
 float line(float x, float half_) { return 1. - smoothstep(half_ - .5, half_ + .5, abs(x)); }
@@ -80,7 +81,12 @@ float hatch(float x, float gap, float weight) {
 float hush(vec2 px) {
   vec2 b = abs(px - uQuiet.xy) - uQuiet.zw;
   float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.), unit = uRes.y * .001;
-  return 1. - uHush * .95 * (1. - smoothstep(0., 70. * unit, d + (noise(px / unit * .012) - .5) * 60. * unit));
+  float torn = (noise(px / unit * .013) - .5) * 70. + (noise(px / unit * .11) - .5) * 26.;
+  float room = uHush * (1. - smoothstep(8. * unit, 26. * unit, d + torn * unit));
+  // and the corner where the name stands is left bare
+  vec2 c = max(vec2(px.x, uRes.y - px.y) / unit - vec2(150., 44.), 0.);
+  float head = 1. - smoothstep(14., 74., length(c * vec2(.8, 1.)) + torn * .35);
+  return 1. - max(room * .96, head * .9);
 }
 void draw() {
   if (vDay > uGrown) discard;
@@ -93,9 +99,19 @@ void draw() {
   float grain = drawn ? .93 + .07 * smoothstep(.1, .5, f.z) : smoothstep(.06, .52, f.z + .16) * .82;
 
   if (vKind == 1) {
+    // a growing blade ends in a point, not in a cut
+    float pace = length(vec2(dFdx(vDay), dFdy(vDay)));
+    if (vDay + pace * uView.z * 7. * vSide * vSide > uGrown) discard;
     // a blade is a shallow trough: the light leaves it towards both edges
     float turn = vSide * vSide * .15 + smoothstep(0., 1., vSide) * .07;
-    o = vec4(sheet(vWorld, f, px) * (1. - turn * (.5 + f.z)), 1.); return;
+    vec3 c = sheet(vWorld, f, px) * (1. - turn * (.5 + f.z));
+    // what has really grown is coloured by hand, as plates used to be. A plan stays pencil
+    float mottle = fbm(vWorld * .62 + 4.), wet = drawn ? smoothstep(.25, 1.6, uGrown - vDay) : 0.;
+    // and on one planned leaf somebody has tried the green
+    float d = length(vWorld - uTrial.xy) + (fbm(vWorld * .8) - .45) * uTrial.z * 1.1, trial = drawn ? 0. : 1. - smoothstep(uTrial.z - .12, uTrial.z + .12, d);
+    float pool = smoothstep(uTrial.z * .72, uTrial.z, d) * trial;
+    c = mix(c, c * GREEN * (1.16 - .42 * mottle - .26 * pool - .22 * smoothstep(.2, 1., vSide)), max(wet * (.80 + .3 * mottle), trial * .94));
+    o = vec4(c, 1.); return;
   }
   if (vKind == 2) {
     float bleed = vDay + (fbm(vWorld * .8) - .45) * 2.4;
@@ -105,7 +121,20 @@ void draw() {
     c = mix(c, mix(uPigment, GOUACHE, .72), smoothstep(.34, .06, vAlong));
     c *= 1. - .16 * edge - .18 * rim + (fbm(vWorld * vec2(.5, .9)) - .45) * .5;
     c *= 1. + (f.z - .5) * .22 + dot(f.xy, vec2(-.6, .7)) * .12;
+    // where one petal lies over another the paint has pooled along its edge
+    c *= 1. - .46 * smoothstep(.86, .99, abs(vSide)) * smoothstep(.1, .4, vAlong);
     o = vec4(c, 1.) * .95; return;
+  }
+  if (vKind == 9) {
+    // trying to mix the colour of a flower that is months away. Each dab is a little closer
+    float q = length(vec2(vSide, vAlong)), a = atan(vAlong, vSide), rim = .82 + .045 * sin(a * 2. + vPhase) + .035 * sin(a * 3. - vPhase * 2.) + .025 * sin(a * 5. + vPhase) + .14 * (fbm(vWorld * .8 + vPhase) - .45);
+    float body = smoothstep(rim + .012, rim - .012, q); if (body <= 0.) discard;
+    float born = smoothstep(0., .9, uGrown - vDay - q * 1.2); if (born <= 0.) discard;
+    float grey = dot(uPigment, vec3(.4, .4, .2));
+    vec3 wrong = mix(vec3(uPigment.r * .55 + grey * .5 + .10, grey * .75 + .14, uPigment.b * .30 + .05), uPigment, smoothstep(0., 1., vReach));
+    vec3 c = mix(sheet(vWorld, f, px), wrong * (1.10 - .30 * fbm(vWorld * .5 + 2.)), .90 - .22 * smoothstep(rim * .8, 0., q));
+    c *= 1. - .34 * smoothstep(rim - .12, rim - .01, q) - .12 * (f.z - .5);
+    o = vec4(c, 1.) * body * born; return;
   }
   if (vKind == 6) {
     float lit = clamp(.55 - vSide * .30 - (vAlong - .5) * .75, 0., 1.);
@@ -117,8 +146,12 @@ void draw() {
   float cover = clamp(d + .5, 0., 1.) * vFade;
   if (vKind == 4 || vKind == 5 || vKind == 8) {
     float s = clamp(vSide / vHalf, -1., 1.);
-    vec3 c = sheet(vWorld, f, px) * (vKind == 8 ? .80 : 1.03);
+    vec3 c = sheet(vWorld, f, px) * (vKind == 8 ? .92 : 1.03);
     float shade = smoothstep(-.35, 1., s);
+    if (vKind == 8) c *= mix(vec3(1.02, .66, .58), vec3(.74, .30, .27), smoothstep(-.2, 1., s)) * (.9 + .25 * fbm(vWorld * vec2(1.4)));
+    // the very tip, where a root grows, is stained with carmine: it is how it is done under a microscope
+    if (vKind == 4) { float q = length(vWorld - uTip); c = mix(c, c * mix(vec3(.93, .22, .20), vec3(.72, .10, .13), shade), (1. - smoothstep(.9, 2.9, q + (fbm(vWorld * 2.) - .45) * 1.2)) * .95); }
+    if (vKind == 5 && drawn) c = mix(c, c * mix(vec3(.80, .56, .44), GREEN * 1.12, smoothstep(uGround - 2., uGround + 9., vWorld.y)), .82 * smoothstep(0., .8, uGrown - vDay));
     float rows = asin(s) / 3.1416 + .5;
     float ink = 0.;
     if (vHalf > 1.6) {
@@ -134,7 +167,7 @@ void draw() {
         ink = mix(ink, max(max(wall * .85, heart * .55), ink * .75), lens);
       }
     }
-    float rim = 1. - smoothstep(.0, 1., d - max(.7, vHalf * .07) * (.75 + .5 * shade));
+    float rim = 1. - smoothstep(.0, 1., d - max(.7, min(vHalf * .05, uRes.y * .0032)) * (.75 + .5 * shade));
     ink = max(ink, rim) * grain;
     c = mix(c, pen, ink * (vHalf < 2. ? .55 : 1.));
     o = vec4(c, 1.) * cover; return;
@@ -149,7 +182,7 @@ void draw() {
   }
   o = vec4(c, 1.) * cover;
 }
-void main() { draw(); if (uHush > 0.) o *= hush(gl_FragCoord.xy); }`;
+void main() { draw(); o *= hush(gl_FragCoord.xy); }`;
 
 const LAYOUT: readonly (readonly [string, number])[] = [
   ['aPos', 2],

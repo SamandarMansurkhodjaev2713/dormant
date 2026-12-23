@@ -18,6 +18,12 @@ export function adopt(knock: (open: boolean) => void): () => void {
   field('seed').value = current().id;
   field('name').value = read('name', '');
   cabinet.name(field('name').value);
+  const chosen = one<HTMLImageElement>('.chosen', form);
+  const show = (): void => {
+    chosen.src = chosen.src.replace(/seed-\w+/, `seed-${accession(field('seed').value).seed}`);
+  };
+  show();
+  field('seed').addEventListener('change', show);
   field('name').addEventListener('input', () => cabinet.name(field('name').value));
   field('gift').addEventListener(
     'change',
@@ -94,6 +100,7 @@ export function adopt(knock: (open: boolean) => void): () => void {
   });
   return () => {
     describe();
+    show();
     cabinet.name(field('name').value);
   };
 }

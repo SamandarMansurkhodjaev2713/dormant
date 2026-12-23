@@ -8,16 +8,22 @@ import {
   Vector3,
   Vector4,
   WebGLRenderer,
+  GLSL3,
+  LinearFilter,
+  Mesh,
+  RawShaderMaterial,
+  WebGLRenderTarget,
   type IUniform,
-  type WebGLRenderTarget,
 } from 'three';
-import type { Accession } from '../content/accessions';
+import type { Accession, SeedName } from '../content/accessions';
 import type { Drawing } from '../drawing/pen';
-import { draw, GROUND } from '../drawing/plant';
+import { GROUND } from '../drawing/plant';
 import { type Act, moment, stage } from '../motion/acts';
 import { Ink } from './ink';
-import { background, layFibres } from './paper';
-import { loadSeed, SeedView } from './seed';
+import { FULL } from './chunks';
+import { Nursery, type Plant } from './nursery';
+import { background, layFibres, triangle } from './paper';
+import { SeedView } from './seed';
 
 export interface Input {
   /** Position on the path, counted in acts. */
@@ -32,6 +38,10 @@ export interface Input {
 }
 
 const MAX_RATIO = 2;
+const TIP_DOWN: ReadonlySet<SeedName> = new Set(['linum', 'fagopyrum', 'adonis']);
+/** Seeds whose brush or awn makes them longer than they look. */
+const CLOSER: Partial<Record<SeedName, number>> = { centaurea: 0.74, triticum: 0.9 };
+const AXIS = new Vector3(-0.86, 0.42, 0.29).normalize();
 
 /** Draws the sheet. Owns every buffer and texture on the page's one canvas. */
 export class Stage {
@@ -43,6 +53,8 @@ export class Stage {
   private readonly seed: SeedView;
   private readonly hero = new Object3D();
   private readonly falling: Object3D[] = [];
+  private readonly rest = new Quaternion();
+  private readonly tumble = new Quaternion();
   private readonly spin = { velocity: new Vector3(0, 0, 0), held: false };
   private readonly u = {
     uFibre: { value: null } as IUniform,
@@ -62,6 +74,9 @@ export class Stage {
     uHand: { value: new Vector4(0, 0, 10, 0) },
     uPigment: { value: new Color() },
     uCot: { value: new Vector2() },
+    /** Where the green is tried on a leaf, and how far the dab reaches. */
+    uTrial: { value: new Vector3() },
+    uTip: { value: new Vector2() },
     uQuiet: { value: new Vector4() },
     uHush: { value: 0 },
   };
@@ -77,14 +92,24 @@ export class Stage {
   private wind = { now: 0, speed: 0 };
   private push = { now: 0, speed: 0 };
   private drop = { t: 1, turn: 0 };
-  private ratio = Math.min(MAX_RATIO, devicePixelRatio);
-  private costs: number[] = [];
+  private readonly nursery: Nursery;
+  /** Share of full sharpness the picture is drawn at. The canvas itself never changes size for it. */
+  private share = { now: 1, goal: 1, since: 0 };
+  private readonly costs = new Float32Array(90);
+  private frames = 0;
+  private away = 0;
+  private readonly small: WebGLRenderTarget;
+  private readonly spread: {
+    scene: Scene;
+    mesh: Mesh<ReturnType<typeof triangle>, RawShaderMaterial>;
+    part: Vector2;
+  };
   private readonly next = new Vector4();
   private readonly phone: boolean;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly root: string,
+    root: string,
   ) {
     this.phone = matchMedia('(max-width: 760px)').matches;
     this.renderer = new WebGLRenderer({
@@ -96,6 +121,23 @@ export class Stage {
       powerPreference: 'high-performance',
     });
     this.renderer.autoClear = false;
+    this.nursery = new Nursery(root, this.phone);
+    this.small = new WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: LinearFilter });
+    const part = new Vector2(1, 1);
+    const mesh = new Mesh(
+      triangle(),
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { uFrom: { value: this.small.texture }, uPart: { value: part } },
+        vertexShader: FULL,
+        fragmentShader:
+          'precision highp float; uniform sampler2D uFrom; uniform vec2 uPart; out vec4 o; void main() { o = texture(uFrom, gl_FragCoord.xy * uPart); }',
+      }),
+    );
+    mesh.frustumCulled = false;
+    this.spread = { scene: new Scene().add(mesh), mesh, part };
     this.fibre = layFibres(this.renderer, this.phone ? 768 : 1024);
     this.u.uFibre.value = this.fibre.texture;
     const uniforms = this.u as unknown as Record<string, IUniform>;
@@ -106,37 +148,64 @@ export class Stage {
     this.resize();
   }
 
+  /** Grows the plant on another thread, then builds its shaders. Nothing is shown until both are done. */
   async load(a: Accession): Promise<void> {
-    const seed = await loadSeed(this.root, a.seed, this.phone);
-    this.drawing = draw(a);
-    this.ink.load(this.drawing);
+    const plant = await this.nursery.get(a);
+    this.put(plant, a);
+    await Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.seed.warm()]);
+  }
+  /** Gets the next plant ready while nothing else is happening. */
+  prepare(a: Accession): void {
+    void this.nursery.get(a).catch(() => undefined);
+  }
+  private put({ seed, drawing }: Plant, a: Accession): void {
+    this.drawing = drawing;
+    this.ink.load(drawing);
     this.seed.load(seed);
-    this.u.uTop.value = this.drawing.marks.top;
-    this.u.uCot.value.set(...this.drawing.marks.cotyledon);
+    this.u.uTop.value = drawing.marks.top;
+    this.u.uCot.value.set(...drawing.marks.cotyledon);
+    const { leaf, leafWidth, leafAngle, tip } = drawing.marks;
+    this.u.uTip.value.set(...tip);
+    this.u.uTrial.value.set(
+      leaf[0] + Math.cos(leafAngle) * leafWidth * 0.62,
+      leaf[1] + Math.sin(leafAngle) * leafWidth * 0.62,
+      leafWidth * 0.62,
+    );
     // raw shaders work in display values, so the pigment is not converted
     this.u.uPigment.value.setStyle(a.pigment, 'srgb-linear');
     this.hero.scale.setScalar(seed.reach);
-    this.hero.quaternion.identity();
-    this.hero.rotation.set(-1.18, 0.22, 0.1, 'ZXY');
+    // the root comes out by the scar where the seed hung, so that side lies down
+    this.hero.rotation.set(-1.18, 0.22, TIP_DOWN.has(seed.name) ? 0.1 : 0.1 + Math.PI, 'ZXY');
+    this.rest.copy(this.hero.quaternion);
     this.compose();
+  }
+  /** Sweeps the seed off the sheet, and answers when it is out of sight. */
+  sweep(): Promise<void> {
+    this.away = 0.001;
+    return new Promise((done) => setTimeout(done, 340));
   }
 
   /** Lets the seed fall on the sheet from the height of the lens. */
   fall(): void {
-    this.drop = { t: 0, turn: 0.9 };
+    this.away = 0;
+    this.drop = { t: 0, turn: 2.3 };
   }
 
   /** Any touch, key or scroll ends the fall at once. */
   land(): void {
     this.drop.t = 1;
+    this.hero.quaternion.copy(this.rest);
   }
 
   resize(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    this.renderer.setPixelRatio(this.ratio);
+    // past five million points nobody sees the difference, and the card does
+    const ratio = Math.min(MAX_RATIO, devicePixelRatio, Math.sqrt(5.3e6 / (w * h)));
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.u.uRes.value.set(this.canvas.width, this.canvas.height);
-    this.seed.resize(this.canvas.width, this.canvas.height);
+    const [W, H] = [this.canvas.width, this.canvas.height];
+    this.small.setSize(W, H);
+    this.seed.resize(W, H);
     this.compose();
   }
 
@@ -144,7 +213,7 @@ export class Stage {
     if (this.drawing)
       this.acts = stage(
         this.drawing.marks,
-        this.seed.reach,
+        this.seed.reach * (CLOSER[this.drawing.seed] ?? 1),
         this.canvas.clientWidth / this.canvas.clientHeight,
       );
   }
@@ -179,7 +248,12 @@ export class Stage {
     this.started = true;
     const now = moment(this.acts, input.reduced ? Math.floor(this.time) + 0.79 : this.time);
     const { shot } = now;
-    const res = this.u.uRes.value;
+    this.soften(step, dt, input);
+    const { now: share } = this.share;
+    const res = this.u.uRes.value.set(
+      Math.round(this.canvas.width * share),
+      Math.round(this.canvas.height * share),
+    );
     const px = res.y / shot.h;
     const scale = res.y / this.canvas.clientHeight;
     this.u.uView.value.set(shot.x, shot.y, px, shot.roll);
@@ -196,7 +270,9 @@ export class Stage {
     const X = hand.x / this.canvas.clientWidth - 0.5;
     const Y = 0.5 - hand.y / this.canvas.clientHeight;
     const lamp = this.u.uLamp.value;
-    lamp.lerp(hand.on ? new Vector2(X, Y) : new Vector2(0, 0), 1 - Math.exp(-step * 5));
+    const lean = 1 - Math.exp(-step * 5);
+    lamp.x += ((hand.on ? X : 0) - lamp.x) * lean;
+    lamp.y += ((hand.on ? Y : 0) - lamp.y) * lean;
     if (!input.reduced) {
       const gust = Math.max(-1, Math.min(1, hand.speed / 1800));
       const spring = (
@@ -243,17 +319,25 @@ export class Stage {
           engrave: this.time > 9 ? 0 : now.engrave,
           lift,
           focus: reach * (0.98 + 0.1 * Math.sin(this.clock * 0.42)),
-          blur: macro * 0.19,
+          blur: macro * 0.1,
         },
         seeds,
         res,
         lamp,
       );
     }
-    this.renderer.setRenderTarget(null);
-    this.renderer.render(this.scene, this.camera);
-    this.canvas.dataset.px = scale.toFixed(2);
-    this.judge(dt);
+    if (share > 0.999) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      this.small.viewport.set(0, 0, res.x, res.y);
+      this.renderer.setRenderTarget(this.small);
+      this.renderer.render(this.scene, this.camera);
+      const { scene, part } = this.spread;
+      part.set(res.x / this.canvas.width ** 2, res.y / this.canvas.height ** 2);
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(scene, this.camera);
+    }
     return !input.reduced || this.time !== input.time;
   }
 
@@ -262,7 +346,7 @@ export class Stage {
     const { uQuiet, uHush } = this.u;
     const next = this.next.set(
       words.x * scale,
-      this.canvas.height - words.y * scale,
+      this.u.uRes.value.y - words.y * scale,
       words.w * scale,
       words.h * scale,
     );
@@ -293,22 +377,30 @@ export class Stage {
         const side = ((i * 37) % 10) / 10 - 0.5;
         o.position.set(hx + side * (6 + t * 22), hy + 13 - t * t * 78, 3);
         o.rotation.set(i * 1.7 + t * 7, i * 2.3 + t * 5, i + t * 3);
-        o.scale.setScalar(size * Math.min(1, t * 6));
-        return true;
+        // on a phone the words are right below, so the seeds sink away before they reach them
+        const deep = this.phone ? Math.max(0, 1 - Math.max(0, t * t * 78 - 26) / 10) : 1;
+        o.scale.setScalar(size * Math.min(1, t * 6) * deep);
+        return deep > 0;
       });
     }
     if (this.drop.t < 1) {
       this.drop.t = input.reduced ? 1 : Math.min(1, this.drop.t + step / 1.5);
-      this.rotate(
-        -this.drop.turn * step * 2.1 * (1 - this.drop.t),
-        this.drop.turn * step * 1.2 * (1 - this.drop.t),
-      );
+      // it tumbles on the way down and comes to rest on its flat side
+      const left = Math.max(0, 1 - this.drop.t / 0.8) ** 1.6 * this.drop.turn;
+      this.tumble.setFromAxisAngle(AXIS, left);
+      this.hero.quaternion.copy(this.rest).premultiply(this.tumble);
     }
     if (!this.spin.held && velocity.lengthSq() > 1e-5) {
       this.rotate(velocity.x * step, velocity.y * step);
       velocity.multiplyScalar(Math.exp(-step * 2.6));
     }
-    this.hero.position.set(0, 0, this.seed.reach * 0.62 + this.lift() * this.seed.reach * 1.1);
+    if (this.away > 0) this.away = Math.min(1, this.away + step / 0.32);
+    const out = this.away ** 2 * this.seed.reach * 6;
+    this.hero.position.set(
+      out,
+      out * 0.35,
+      this.seed.reach * 0.62 + this.lift() * this.seed.reach * 1.1,
+    );
     return [this.hero];
   }
 
@@ -322,23 +414,38 @@ export class Stage {
     );
   }
 
-  /** Lowers the resolution when frames cost too much, and never raises it again in the same visit. */
-  private judge(dt: number): void {
-    this.costs.push(dt);
-    if (this.costs.length < 40) return;
-    const sorted = this.costs.sort((a, b) => a - b);
-    const typical = sorted[20] ?? 0;
-    this.costs = [];
-    if (typical > 0.021 && typical < 0.2 && this.ratio > 1) {
-      this.ratio = Math.max(1, this.ratio - 0.35);
-      this.resize();
+  /**
+   * Trades sharpness for time, in its own buffer and slowly enough not to be noticed. It looks at the
+   * worst tenth of the last ninety frames, moves at most once in two seconds, and comes back at rest.
+   */
+  private soften(step: number, dt: number, input: Input): void {
+    const { share } = this;
+    share.since += step;
+    this.costs[this.frames++ % 90] = dt;
+    if (share.since > 2 && this.frames >= 90) {
+      const late = this.costs.toSorted()[80] ?? 0;
+      const still = Math.abs(input.time - this.time) < 0.001;
+      if (late > 0.0215 && late < 0.2 && share.goal > 0.6) share.goal -= 0.1;
+      else if (still && late < 0.0125 && share.goal < 1) share.goal += 0.05;
+      else return this.approach(step);
+      share.since = 0;
     }
+    this.approach(step);
+  }
+  private approach(step: number): void {
+    const { share } = this;
+    share.now += (share.goal - share.now) * (1 - Math.exp(-step * 5));
+    if (Math.abs(share.goal - share.now) < 0.002) share.now = share.goal;
   }
 
   dispose(): void {
     this.ink.dispose();
     this.seed.dispose();
     this.fibre.dispose();
+    this.small.dispose();
+    this.spread.mesh.geometry.dispose();
+    this.spread.mesh.material.dispose();
+    this.nursery.dispose();
     this.renderer.dispose();
   }
 }

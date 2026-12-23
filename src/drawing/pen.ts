@@ -22,6 +22,8 @@ export const Kind = {
   Thread: 7,
   /** The worm: moves a little inside its burrow. */
   Worm: 8,
+  /** A dab of paint beside the drawing: the colour is being mixed. */
+  Dab: 9,
 } as const;
 export type Kind = (typeof Kind)[keyof typeof Kind];
 
@@ -182,6 +184,20 @@ export class Sheet {
       this.put(right[i] as Point, [0, 0], 0, sides[1], day, t, m, t);
     }
     this.strip(n);
+  }
+
+  /** A round of wet paint. `close` says how near it came to the right colour, 0 to 1. */
+  dab(x: number, y: number, r: number, close: number, from: number): void {
+    const phase = this.random() * 6.28;
+    const base = this.vertices.length / FLOATS;
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const)
+      this.vertices.push(x + a * r, y + b * r, 0, 0, 0, a, from, b, close, phase, Kind.Dab);
+    this.indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
   }
 }
 

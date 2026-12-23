@@ -1,4 +1,4 @@
-import { ACCESSIONS, type Accession, accession } from '../content/accessions';
+import { ACCESSIONS, type Accession } from '../content/accessions';
 import { numeral } from '../drawing/numerals';
 import type { Input, Stage } from '../gl/stage';
 import { dateOf } from '../state/days';
@@ -20,6 +20,10 @@ export class Home {
   private last = 0;
   private drawn = 0;
   private running = false;
+  /** The vault wall stands over the whole sheet, or the drawer does: nothing to draw. */
+  private covered = false;
+  private held = false;
+  private wall = Infinity;
   private readonly input: Input = {
     time: 0,
     inked: inkedDay(this.plant),
@@ -60,13 +64,20 @@ export class Home {
 
   async open(): Promise<void> {
     const { Stage } = await import('../gl/stage');
-    const stage = new Stage(this.canvas, root());
+    const stage = new Stage(this.canvas, new URL(root(), location.href).href);
     await stage.load(this.plant);
+    // one frame drawn while nobody can see it: buffers and shadow shaders go to the card now
+    stage.frame(0, this.input);
     this.stage = stage;
     if (!read('seen', false, 'sessionStorage') && !calm.matches && scrollY < 40) this.fall(stage);
     write('seen', true, 'sessionStorage');
     document.documentElement.classList.add('live');
     this.wake();
+    setTimeout(() => stage.prepare(this.next()), 2600);
+  }
+  private next(): Accession {
+    const i = ACCESSIONS.findIndex((a) => a.id === this.plant.id);
+    return ACCESSIONS[(i + 1) % ACCESSIONS.length] ?? this.plant;
   }
 
   private fall(stage: Stage): void {
@@ -89,18 +100,21 @@ export class Home {
     this.screen = { w: innerWidth, h: this.canvas.clientHeight || innerHeight };
     this.tops = this.acts.map((a) => a.offsetTop);
     this.heights = this.acts.map((a) => a.offsetHeight);
+    this.wall = one('.closing').offsetTop;
     this.scroll();
   }
 
   private scroll(): void {
     const y = scrollY + this.screen.h * 0.5;
+    this.covered = scrollY >= this.wall;
+    document.documentElement.classList.toggle('steel', scrollY > this.wall - 60);
     let i = this.acts.length - 1;
     while (i > 0 && y < (this.tops[i] ?? 0)) i--;
     const local = Math.min(1, (y - (this.tops[i] ?? 0)) / (this.heights[i] ?? 1));
     // the first act starts in the middle of its hold: nothing to arrive from
     this.input.time = i + local;
     // the first root is written about once the wash has reached the words
-    const from = i === 1 ? 0.42 : 0.16;
+    const from = i === 1 ? (this.screen.w < 760 ? 0.4 : 0.56) : 0.16;
     const on = local > from && local < 0.86 ? i : i === 0 && local <= 0.16 ? 0 : -1;
     // the page corners sit on the wash for a while
     document.documentElement.classList.toggle(
@@ -124,11 +138,14 @@ export class Home {
     let [l, t, r, b] = [Infinity, Infinity, 0, 0];
     for (const e of this.acts[on]?.querySelectorAll('.say > *') ?? []) {
       const q = e.getBoundingClientRect();
+      if (!q.width) continue;
       l = Math.min(l, q.left);
       t = Math.min(t, q.top);
       r = Math.max(r, q.right);
       b = Math.max(b, q.bottom);
     }
+    // on a phone the words own the whole lower part of the sheet
+    if (this.screen.w < 760) [l, r, b] = [-40, this.screen.w + 40, this.screen.h + 60];
     const y = this.acts[on]?.querySelector('.say')?.getBoundingClientRect().top ?? 0;
     Object.assign(words, { x: (l + r) / 2, y: (t + b) / 2 - y, w: (r - l) / 2, h: (b - t) / 2 });
   }
@@ -192,18 +209,21 @@ export class Home {
   }
 
   private async another(): Promise<void> {
-    const i = ACCESSIONS.findIndex((a) => a.id === this.plant.id);
-    await this.plantSeed(ACCESSIONS[(i + 1) % ACCESSIONS.length]?.id ?? '');
-  }
-  private async plantSeed(id: string): Promise<void> {
-    this.plant = accession(id);
+    const { stage } = this;
+    this.plant = this.next();
     choose(this.plant);
     this.input.inked = inkedDay(this.plant);
     this.describe();
-    await this.stage?.load(this.plant);
-    if (!calm.matches && this.stage) this.fall(this.stage);
     history.replaceState(history.state, '', location.pathname);
+    if (!stage) return;
+    stage.prepare(this.plant);
     this.wake();
+    if (!calm.matches) await stage.sweep();
+    await stage.load(this.plant);
+    if (calm.matches) stage.land();
+    else this.fall(stage);
+    this.wake();
+    stage.prepare(this.next());
   }
 
   /** The last thing on the sheet: a name typed here is on the drawer when it closes. */
@@ -253,17 +273,28 @@ export class Home {
     const format = new Intl.DateTimeFormat(w.locale, { day: 'numeric', month: 'long' });
     for (const act of this.acts) {
       const day = Number(act.dataset.day);
-      const line = act.querySelector('.when');
-      if (!line || !day) continue;
+      if (!day) continue;
       const date = format.format(dateOf(first, day));
-      line.textContent = put(day === inked ? w.today : day < inked ? w.inked : w.penned, { date });
       act.classList.toggle('penned', day > inked);
-      if (act.id === 'today' && inked > day) one('.told', act).textContent = w.passed;
+      const line = act.querySelector('.when');
+      if (line)
+        line.textContent = put(day === inked ? w.today : day < inked ? w.inked : w.penned, {
+          date,
+        });
+      const told = one('.told', act);
+      if (act.id === 'today' && inked > day) told.textContent = w.passed;
+      if (told.dataset.text) told.textContent = put(told.dataset.text, { date });
     }
   }
 
+  /** Stops the sheet while the drawer is over it, so the drawer has the whole frame to itself. */
+  hold(on: boolean): void {
+    this.held = on;
+    this.wake();
+  }
+
   private wake(): void {
-    if (this.running || !this.stage || document.hidden) return;
+    if (this.running || !this.stage || document.hidden || this.covered || this.held) return;
     this.running = true;
     this.last = performance.now();
     requestAnimationFrame(this.tick);
@@ -276,7 +307,7 @@ export class Home {
     this.drawn = this.stage?.drawn ?? 0;
     this.sound.scratch(Math.min(1, Math.abs(this.drawn - before) * 6));
     this.input.hand.speed *= Math.exp(-dt * 7);
-    this.running = more && !document.hidden;
+    this.running = more && !document.hidden && !this.covered && !this.held;
     if (this.running) requestAnimationFrame(this.tick);
   };
 }

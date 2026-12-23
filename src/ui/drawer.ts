@@ -1,4 +1,4 @@
-import { all, calm, one } from './dom';
+import { all, calm, one, root } from './dom';
 
 /** The menu: a vault drawer pulled out from the top edge. */
 export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => void): void {
@@ -11,11 +11,14 @@ export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => v
   const unpack = (): void => {
     if (packed) return;
     packed = true;
-    for (const s of all<HTMLSourceElement>('source', box)) s.srcset = s.dataset.srcset ?? '';
+    // absolute, because changing the language moves the page to another folder
+    const from = (path = ''): string => new URL(root() + path, location.href).href;
+    for (const s of all<HTMLSourceElement>('source', box)) s.srcset = from(s.dataset.srcset);
     for (const i of all<HTMLImageElement>('img', box)) {
-      i.src = i.dataset.src ?? '';
+      i.src = from(i.dataset.src);
       void i.decode().catch(() => undefined);
     }
+    box.classList.add('ready');
   };
   for (const e of ['pointerenter', 'focus', 'pointerdown'] as const)
     pull.addEventListener(e, unpack);
@@ -23,6 +26,7 @@ export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => v
 
   const open = (): void => {
     unpack();
+    box.inert = false;
     if (!box.open) box.showModal();
     // the closed state has to be laid out once, or there is nothing to slide from
     void moving.offsetWidth;
@@ -48,7 +52,10 @@ export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => v
   moving.addEventListener('transitionend', (e) => {
     if (e.target === moving && !box.classList.contains('out')) box.close();
   });
-  box.addEventListener('close', () => pull.focus({ preventScroll: true }));
+  box.addEventListener('close', () => {
+    box.inert = true;
+    pull.focus({ preventScroll: true });
+  });
   for (const link of all<HTMLAnchorElement>('.packet', box))
     link.addEventListener('click', (e) => {
       if (link.getAttribute('aria-current')) {

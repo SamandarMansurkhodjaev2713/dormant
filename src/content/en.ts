@@ -11,12 +11,13 @@ export const en = {
   locale: 'en-GB',
   title: 'Dormant. A seed bank you can look after',
   description:
-    'Dormant keeps rare plants alive as sleeping seeds at minus eighteen. Take one into your care for €8 a month and watch it grow on this sheet, one real day at a time.',
+    'Dormant keeps rare plants as sleeping seeds at minus eighteen. Take one into your care for €8 a month and it grows on this sheet, one real day at a time.',
   other: { lang: 'ru', label: 'Русский' },
   skip: 'Skip to taking a seed into care',
   menu: {
-    open: 'Drawer',
-    close: 'Close the drawer',
+    open: 'Contents',
+    close: 'Close',
+    closeWhat: ' the drawer',
     label: 'Contents of the drawer',
     sheet: 'The sheet',
     catalogue: 'Twelve seeds',
@@ -32,7 +33,7 @@ export const en = {
   acts: {
     seed: {
       title: 'This seed has been asleep since {year}.',
-      text: 'It is alive. We are a small seed bank, and we keep rare plants cold, dry and waiting. Take one into your care and it grows on this sheet at the speed of the real plant.',
+      text: 'It is alive. We are a small seed bank, and rare plants sleep here at minus eighteen. Take one into your care and it grows on this sheet as fast as the real plant does, which is slowly.',
       turn: 'Turn it with your hand. Click, and it wakes.',
       turnLabel: 'The seed. Turn it with the arrow keys, press Enter to wake it',
       another: 'Another seed',
@@ -45,11 +46,11 @@ export const en = {
     hair: {
       day: 4,
       title: 'One hair, one cell.',
-      text: 'Every hair on a root is a single cell. This is where a plant drinks.',
+      text: 'Every hair on a root is a single cell, and this is where the plant drinks. The tip is stained with carmine: it is the only part that grows.',
     },
     soil: {
       title: 'The part nobody sees.',
-      text: 'Our work is like that too. The vault sits at minus eighteen. Every ten years we wake a few seeds from each drawer, count the roots and write the number down.',
+      text: 'Our work is like that too. Every ten years we wake a few seeds from each drawer, count the roots and write the number down. The worm is not ours.',
     },
     stem: {
       day: 6,
@@ -59,29 +60,29 @@ export const en = {
     today: {
       day: 9,
       title: 'This is as far as the ink goes.',
-      text: 'We sowed your sheet eight days before you came. Ink has already grown. Pencil is still to come, and every day a little more of it turns to ink.',
+      text: 'We sowed your sheet eight days before you came. What has grown is inked and coloured. The rest is a plan in pencil, and every day there is a little less of it.',
       passed: 'The ink has already passed this point.',
     },
     leaf: {
       day: 39,
       title: 'Now it feeds itself.',
-      text: 'Without a keeper the ink stops at this leaf. The first thirty-nine days are free.',
+      text: 'It is still a pencil leaf, though somebody could not wait and tried the green. The first thirty-nine days are free. Without a keeper the ink stops here.',
     },
     wait: {
       day: 69,
       title: 'Then, for weeks, nothing much.',
-      text: 'Somebody has to stay interested. For €8 a month one accession stays cold, dry and counted.',
+      text: 'So we mix paint. Five tries, and the last one is the colour of a flower you have not seen yet.',
     },
     bud: {
       day: 129,
       title: 'A bud, and rain.',
       text: 'A letter comes each time the drawing changes, so you never have to check. People check anyway.',
     },
-    flower: { day: 159, title: 'We saved the colour for this.', text: 'It lasts about a day.' },
+    flower: { day: 159, title: 'This is what the paint was for.', text: 'It lasts about a day.' },
     again: {
       day: 189,
       title: 'And it is a seed again.',
-      text: 'Counted, dried, back to minus eighteen.',
+      text: 'We count the new ones and put them back at minus eighteen. This was the short version. The real one takes until {date}.',
       ask: 'The drawer needs a name.',
       name: 'Name for the drawer',
       hint: 'Up to 18 letters',
@@ -123,7 +124,7 @@ export const en = {
   adopt: {
     doc: 'Into care. Dormant',
     title: 'Put your name on a drawer.',
-    text: '€8 a month keeps one accession cold, dry and counted. The ink on your sheet goes on past day 39, and we write to you each time it does.',
+    text: '€8 a month keeps one drawer at minus eighteen and pays for its next test. The ink on your sheet goes on past day 39, and we write to you each time it does.',
     seed: 'Which seed',
     name: 'Name for the drawer',
     nameHint: 'Up to 18 letters. A child’s name is fine, or a cat’s.',
@@ -190,6 +191,8 @@ export const en = {
       159: 'It is in flower. Come today.',
       189: 'It has set seed. We are counting.',
     } as Record<number, string>,
+    plant: 'The whole plant pressed and taped to its sheet, in flower',
+    pressed: 'The plant this seed came from',
     sampleTitle: 'A letter looks like this',
     sample: [
       'Your seed put out its third leaf on Tuesday. It is 84 mm long and leans to the left, away from the lamp. We have not told it that it is a weed.',

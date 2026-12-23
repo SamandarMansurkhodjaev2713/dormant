@@ -2,7 +2,7 @@
 
 **Feeling.** Patience with something small and alive.
 
-**The law.** Ink is what has been lived. Pencil is what is still to come. Colour appears once.
+**The law.** Ink is what has been lived. Pencil is what is still to come. What has grown is coloured by hand, and each scene has one strong colour: a seed, a root tip in carmine, one green leaf, a worm, five dabs of paint, a flower.
 
 **The main scene.** One herbarium sheet, one accession. A real seed lies on it under a macro lens. It wakes, turns into an engraving, and one continuous camera follows the plant from the first root to the flower and back to a seed. The day you came is a real date, and the ink really stops there.
 
@@ -10,7 +10,7 @@
 
 ## Decisions
 
-- **Palette.** The sheet is the cold grey-green of old herbarium paper, not cream. The ink is iron-gall, nearly black with green in it. The only colour is the flower's own pigment, a different one for each species. The wax is bottle-green so that it does not compete.
+- **Palette.** The sheet is the cold grey-green of old herbarium paper, not cream. The ink is iron-gall, nearly black with green in it. Everything else is one coloured thing at a time, painted the way plates used to be. The strongest is the flower's own pigment, a different one for each species. The wax is bottle-green so that it does not compete.
 - **Type.** Old Standard follows the botanical printing of the 1900s and has a real Cyrillic. Libre Franklin carries everything that has to be read quickly. Dates and days are written by a pen, stroke by stroke, in the order a hand would make them.
 - **One buffer of strokes.** The plant is a single mesh of ribbons. Each point knows the day it appears, so growth, wind and distance are uniforms and nothing is uploaded while you scroll. Drawing into a texture was tried on paper first and dropped: it blurs as soon as the lens comes close.
 - **The seed is geometry.** Tubercles, ribs and hooks are in the mesh, single coat cells and dust are in the shader. All twelve are modelled at true size in millimetres, which is why the catalogue can show them at one scale.
@@ -24,11 +24,11 @@
 3. One root tip, hairs, grains of sand.
 4. The seedling comes up bent double and straightens.
 5. Day 9: the end of the ink.
-6. A leaf across the whole screen, in pencil.
+6. A leaf across the whole screen, in pencil, with the green tried on it.
 7. A long way down: roots, stones, a worm, fungus threads with light in them.
-8. An almost empty sheet.
+8. An almost empty sheet. Somebody mixes the colour of the flower on it: five dabs, the last one is right.
 9. A bud in rain, under cloud.
-10. The flower, larger than the screen, the only colour.
+10. The flower, larger than the screen, in its own colour.
 11. A dry capsule. What falls out of it is the real seed.
 12. The vault wall. One drawer is open, and it closes with your name on it.
 

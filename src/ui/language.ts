@@ -17,6 +17,7 @@ const fetchPage = (href: string): Promise<Document> => {
 
 const CARRIED = [
   'aria-label',
+  'src',
   'href',
   'hreflang',
   'lang',
@@ -71,7 +72,10 @@ function peel(): (() => void)[] {
   layer.className = 'labels';
   layer.setAttribute('aria-hidden', 'true');
   const labels = blocks.map((e) => {
-    const r = e.getBoundingClientRect();
+    // as wide as the words, not as the box they stand in
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const r = range.getBoundingClientRect();
     const style = getComputedStyle(e);
     const copy = document.createElement('div');
     copy.className = 'gummed';
@@ -91,15 +95,15 @@ function peel(): (() => void)[] {
         const side = i % 2 ? 1 : -1;
         l.animate(
           [
-            { transform: 'perspective(900px) rotate3d(0,0,1,0deg)', opacity: 1 },
+            { transform: 'perspective(1500px) rotate3d(.5,-.8,.1,0deg)', opacity: 1 },
             {
-              transform: `perspective(900px) translate3d(0,-6px,24px) rotate3d(.5,${-0.8 * side},.1,38deg)`,
+              transform: `perspective(1500px) translate3d(0,-4px,10px) rotate3d(.5,${-0.8 * side},.1,28deg)`,
               opacity: 1,
               offset: 0.42,
               easing: 'cubic-bezier(.4,0,.8,.5)',
             },
             {
-              transform: `perspective(900px) translate3d(${26 * side}px,70px,90px) rotate3d(.6,${-0.7 * side},.3,104deg)`,
+              transform: `perspective(1500px) translate3d(${20 * side}px,90px,20px) rotate3d(.6,${-0.7 * side},.2,62deg)`,
               opacity: 0,
             },
           ],
@@ -114,6 +118,9 @@ function peel(): (() => void)[] {
 /** Changes the language in place: the plant, the scroll and the half-filled form stay as they are. */
 export function language(redescribe: () => void): void {
   const link = one<HTMLAnchorElement>('[data-lang]');
+  // a relative icon would be looked for in the other folder after the first change
+  const icon = one<HTMLLinkElement>('link[rel=icon]');
+  icon.href = icon.href.slice();
   const early = (): void => void fetchPage(link.href).catch(() => undefined);
   link.addEventListener('pointerenter', early);
   link.addEventListener('focus', early);

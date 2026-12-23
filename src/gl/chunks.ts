@@ -56,6 +56,7 @@ vec3 soilAt(vec2 w, vec3 f) {
   c *= 1. + (f.z - .5) * .34 + dot(f.xy, vec2(-.6, .7)) * .14;
   return c;
 }
+vec3 GREEN = vec3(.56, .72, .30);
 vec3 GOUACHE = vec3(.87, .905, .875);
 vec3 INK = vec3(.062, .098, .090);
 vec3 LEAD = vec3(.335, .385, .372);

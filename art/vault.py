@@ -12,7 +12,7 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'
     p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
     for d in p.devices: d.use = d.type == 'METAL'
-    s.cycles.device = 'GPU'; s.cycles.samples = 16 if DRAFT else 56; s.cycles.use_denoising = True; s.cycles.max_bounces = 5
+    s.cycles.device = 'GPU'; s.cycles.samples = 16 if DRAFT else 44; s.cycles.use_denoising = True; s.cycles.max_bounces = 5
     w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.55, .68, .72, 1); b.inputs[1].default_value = .22
     s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'; s.render.film_transparent = True; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; return s
 
@@ -72,7 +72,7 @@ def ice():
 def front(w, h, y, mats, holder=True, frost=2600, seed=1):
     """One drawer front: folded steel, a card holder with its card, a cup handle."""
     steel, dark, card, icy = mats; box('front', 0, y, h / 2, w, .018, h, steel, .003)
-    box('lip', 0, y + .012, h - .004, w - .01, .02, .008, steel, .002); f = y - .009
+    box('lip', 0, y + .012, h - .0047, w - .01, .02, .008, steel, .002); f = y - .009
     cw, ch, cz = w * .34, h * .30, h * .66
     for x, z, sx, sz in ((-cw / 2, cz, .005, ch), (cw / 2, cz, .005, ch), (0, cz - ch / 2, cw + .005, .005), (0, cz + ch / 2, cw + .005, .004)): box('holder', x, f - .003, z, sx, .007, sz, dark, .0012)
     box('card', 0, f - .0012, cz, cw - .004, .0012, ch - .004, card, 0)
@@ -91,7 +91,7 @@ def shoot(name):
     bpy.context.scene.render.filepath = os.path.join(OUT, name + '.png'); bpy.ops.render.render(write_still=True); print('SHOT', name, flush=True)
 
 
-def packet(i, w, h, y, z, mats, seed):
+def packet(i, w, h, y, z, mats, seed, flap=.075):
     """A folded envelope: slightly buckled, a flap over the top, glue seam showing through."""
     r = random.Random(seed); n = 40; v = []; f = []
     for j in range(n + 1):
@@ -101,9 +101,9 @@ def packet(i, w, h, y, z, mats, seed):
         for k in range(n): q = j * (n + 1) + k; f.append((q, q + 1, q + n + 2, q + n + 1))
     m = bpy.data.meshes.new('p'); m.from_pydata(v, [], f); o = bpy.data.objects.new('packet', m); bpy.context.collection.objects.link(o); m.materials.append(mats[i % len(mats)]); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0022; s.offset = 1; bv = o.modifiers.new('b', 'BEVEL'); bv.width = .0006; bv.segments = 2; bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.shade_smooth_by_angle(angle=.6)
     # the flap is a second, shorter sheet folded over the front
-    fv = []; ff = []; d = h * .16
+    fv = []; ff = []; d = h * flap
     for j in range(9):
-        for k in range(n + 1): a, b = k / n - .5, j / 8; taper = 1 - .10 * b; fv.append((a * w * taper, y - .0026 - .003 * math.cos(a * 3.1) * .7 + h * .16 - b * d * .16 - .0012 * math.sin(b * 3.1), z + h - b * d + .0008))
+        for k in range(n + 1): a, b = k / n - .5, j / 8; taper = 1 - .10 * b; fv.append((a * w * taper, y - .0044 - .003 * math.cos(a * 3.1) * .8 + h * .16 - b * d * .16 - .0012 * math.sin(b * 3.1), z + h - b * d + .0008))
     for j in range(8):
         for k in range(n): q = j * (n + 1) + k; ff.append((q, q + n + 1, q + n + 2, q + 1))
     m = bpy.data.meshes.new('f'); m.from_pydata(fv, [], ff); q = bpy.data.objects.new('flap', m); bpy.context.collection.objects.link(q); m.materials.append(mats[i % len(mats)]); s = q.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0008; bpy.context.view_layer.objects.active = q; q.select_set(True); bpy.ops.object.shade_smooth(); o.rotation_euler.y = q.rotation_euler.y = math.radians(r.uniform(-1.1, 1.1)); return [o, q]
@@ -111,57 +111,114 @@ def packet(i, w, h, y, z, mats, seed):
 
 def drawer(shot):
     """The open drawer from above. Every layer is shot by the same camera so they fit without measuring."""
-    kind, size = shot.split('-'); tall = size[0] == 't'; s = reset(); W = .30 if tall else .56; H = .13; D = .46 if not tall else .62
+    kind, size = shot.split('-'); tall = size[0] == 't'; s = reset(); W = .30 if tall else .50; H = .13; D = .46 if not tall else .62
     steel = frosted('steel', (.40, .44, .45), 1, .24, .46, .50); dark = frosted('dark', (.20, .23, .235), 1, .28, .5, .34); card = paper('card', (.74, .79, .75), .1); icy = ice(); mats = (steel, dark, card, icy)
-    white = [paper('p%d' % i, c) for i, c in enumerate([(.80, .85, .81), (.86, .89, .86), (.74, .81, .77)])]
+    white = [paper('p%d' % i, c) for i, c in enumerate([(.80, .84, .79), (.90, .92, .88), (.72, .79, .74)])]
     if kind == 'inside':
         box('floor', 0, D / 2, .004, W, D, .004, steel, 0); box('back', 0, D, H * .42, W, .004, H * .84, steel, .001)
         for x in (-1, 1): box('side', x * W / 2, D / 2, H * .42, .004, D, H * .84, steel, .001); crystals([((x * W / 2, 0, H * .845), (x * W / 2, D, H * .845), (0, 0, 1))], 1500, icy, .0028, 3)
         crystals([((-W / 2, D, H * .845), (W / 2, D, H * .845), (0, -.3, 1))], 1100, icy, .0028, 9)
-    if kind == 'front': front(W + .012, H, -.010, mats, frost=5200)
+    if kind == 'front': front(W + .012, H, -.005, mats, frost=5200)
     if kind.startswith('packet'):
-        i = int(kind[6:]); k = 5; y = D * (.90 - i * .175); packet(i, W * (.93, .90, .94, .91, .93)[i], H * (1.10, 1.02, 1.08, .99, 1.05)[i], y, .008, white, 3 + i * 7)
+        i = int(kind[6:]); k = 5; y = .044 + (4 - i) * (.086 if tall else .060); packet(i, W * (.93, .90, .94, .91, .93)[i], H * (1.07, 1.05, 1.08, 1.04, 1.06)[i], y, .008, white, 3 + i * 7)
     # one cold strip lamp over the aisle, a wide dim return from the open door
-    area((-.25, .10, 1.0), (0, .22, .05), 9, .9, .12, (.93, 1, 1)); area((.9, -.9, .7), (0, .1, .05), 8, 1.2, .9, (.84, .94, 1)); area((-.9, -.7, .25), (0, 0, .05), 3, .5, .9, (1, .97, .92))
-    if tall: camera((0, -.80, .98), (0, .245, .02), 71, 900, 1500, (0, -.12))
-    else: camera((0, -.86, .92), (0, .185, .03), 71, 1800, 1125, (0, .006))
+    area((-.25, .10, 1.0), (0, .22, .05), 13, .9, .12, (.93, 1, 1)); area((.9, -.9, .7), (0, .1, .05), 12, 1.2, .9, (.84, .94, 1)); area((-.9, -.7, .25), (0, 0, .05), 5, .5, .9, (1, .97, .92))
+    if tall: camera((0, -.80, .98), (0, .245, .02), 76, 1080, 1800, (0, .04))
+    else: camera((0, -.86, .92), (0, .185, .03), 71, 2560, 1600, (0, .041))
     if kind != 'inside': s.cycles.samples = int(s.cycles.samples * .8)
     shoot(shot)
 
 
+AJAR = -1 * 7 + 1 * 3 + 60   # the drawer somebody did not quite push home
+
+
 def wall(shot):
     s = reset(); steel = frosted('steel', (.40, .44, .45), 1, .24, .46, .66); dark = frosted('dark', (.20, .23, .235), 1, .28, .5, .36); card = paper('card', (.74, .79, .75), .1); icy = ice(); mats = (steel, dark, card, icy); W, H = .30, .15; gx, gz = W + .012, H + .012
+    r = random.Random(11); cards = [paper('c%d' % i, c, .1 + .3 * r.random()) for i, c in enumerate([(.74, .79, .75), (.82, .84, .78), (.70, .72, .62), (.62, .69, .66), (.80, .80, .70)])]
+    steels = [frosted('st%d' % i, tuple(v * k for v in (.40, .44, .45)), 1, a, b, f) for i, (k, a, b, f) in enumerate(((1, .24, .46, .66), (.86, .30, .54, .58), (1.1, .20, .40, .74), (.94, .34, .5, .62)))]
+    worn = nodes('worn')[0]; worn.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.62, .66, .66, 1); worn.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1; worn.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .30
     def one(cx, cz, seed, frost=1500):
-        before = set(bpy.data.objects); front(W, H, 0, mats, frost=frost, seed=seed)
-        for o in set(bpy.data.objects) - before: o.location += Vector((cx, 0, cz))
+        before = set(bpy.data.objects); q = random.Random(seed); front(W, H, 0, (steels[q.randrange(4)], dark, cards[q.randrange(5)], icy) if shot == 'wall' else mats, frost=frost, seed=seed); out = 0
+        # forty years of keys and rings: short scratches round the handle, never the same twice
+        for _ in range(q.randrange(3, 10)):
+            a = q.gauss(0, .5); l = q.uniform(.006, .034); o = box('scratch', q.gauss(0, W * .17), -.0092, q.uniform(.01, H * .5), l, .0004, q.uniform(.0002, .0005), worn, 0, (0, a, 0))
+        if shot == 'wall' and seed % 9 == 4: out = q.uniform(.004, .009)
+        if shot == 'wall' and seed == AJAR: out = .055; box('body', 0, .035, H * .42, W - .012, .06, H * .8, steel, .001)
+        for o in set(bpy.data.objects) - before: o.location += Vector((cx + q.gauss(0, .0006), -out, cz + q.gauss(0, .0006))); o.rotation_euler.y += 0
     if shot == 'front': one(0, 0, 40, 4200); bpy.context.scene.render.film_transparent = True
     else:
         for i in range(-3, 4):
             for j in range(-3, 4):
                 if (i, j) != (0, 0): one(i * gx, j * gz, i * 7 + j * 3 + 60, 900)
         for i in range(-4, 5): box('post', (i - .5) * gx, .012, 0, .010, .02, gz * 8, dark, .001)
-        for j in range(-3, 5): box('rail', 0, .012, j * gz - .006, gx * 8, .02, .010, dark, .001)
+        for j in range(-3, 5):
+            box('rail', 0, .0112, j * gz - .006, gx * 8, .02, .011, dark, .001)
+            for i in range(-4, 5): box('plate', (i - .5) * gx, .0006, j * gz - .006, .0105, .0016, .0105, steels[(i * j) % 4], .0006); bpy.ops.mesh.primitive_uv_sphere_add(radius=.0022, location=((i - .5) * gx, -.0004, j * gz - .006)); bpy.context.object.scale.y = .5; bpy.context.object.data.materials.append(worn)
+        # somebody tucked last summer's flower behind the card above the open drawer
+        sys.path.insert(0, HERE); import pressed; q = random.Random(3); petal, leafy, hair, stemm = pressed.petal_mat(), pressed.leaf_mat(), pressed.hair_mat(), pressed.stem_mat(); had = set(bpy.data.objects)
+        pressed.flower(0, 0, .021, .002, (petal, leafy, hair), q, .3, .86); e, a = pressed.calyx(0, -.0135, 1.5, .013, .0, (petal, leafy, hair), q); stalk = pressed.sweep(0, -.0135, -1.45, .072, -.22, 30, .1, 2); pressed.tube('stalk', stalk, lambda t: .0011, .0, stemm); pressed.ribbon('leaf', pressed.sweep(*stalk[14], -.9, .036, .8, 24), lambda t: .0018 * (1 - t) ** .5, .0015, leafy); pressed.ribbon('leaf', pressed.sweep(*stalk[14], -2.2, .030, -.6, 24), lambda t: .0017 * (1 - t) ** .5, .0012, leafy)
+        from mathutils import Matrix; M = Matrix.Translation((W * .118, -.0165, gz + H * .845)) @ Matrix.Rotation(math.radians(-16), 4, 'Y') @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        for o in set(bpy.data.objects) - had: o.matrix_world = M @ o.matrix_world
         # the slot the open drawer came out of
         box('t', 0, .26, H + .004, W + .04, .5, .010, dark, 0); box('b', 0, .26, -.004, W + .04, .5, .010, steel, 0); [box('s', x * (W / 2 + .004), .26, H / 2, .010, .5, H + .04, dark, 0) for x in (-1, 1)]; box('e', 0, .5, H / 2, W + .04, .01, H + .04, dark, 0); [box('run', x * (W / 2 - .006), .25, H * .12, .012, .48, .006, steel, .001) for x in (-1, 1)]
     area((-.7, -.9, 1.15), (0, 0, .05), 16, 1.6, .16, (.93, 1, 1)); area((1.1, -1.2, .1), (0, 0, .05), 5, .5, 1.6, (.80, .92, 1)); area((0, -1.6, -.7), (0, 0, 0), 2, 1.6, .3, (.8, .9, 1))
-    camera((0, -1.5, H / 2), (0, 0, H / 2), 50, 1920, 1200); shoot(shot)
+    camera((0, -1.5, H / 2), (0, 0, H / 2), 50, 2560, 1600); shoot(shot)
+
+
+def glass():
+    m, t, N, L, b = nodes('glass'); b.inputs['Base Color'].default_value = (.93, .98, .97, 1); b.inputs['Roughness'].default_value = .03; b.inputs['Transmission Weight'].default_value = 1; b.inputs['IOR'].default_value = 1.46; return m
+
+
+def lathe(name, profile, mat, n=48):
+    v, f = [], []
+    for r, z in profile: v += [(r * math.cos(6.2832 * k / n), r * math.sin(6.2832 * k / n), z) for k in range(n)]
+    for i in range(len(profile) - 1):
+        for k in range(n): a, b = i * n + k, i * n + (k + 1) % n; f.append((a, b, b + n, a + n))
+    m = bpy.data.meshes.new(name); m.from_pydata(v, [], f); m.materials.append(mat); o = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(o); [setattr(p, 'use_smooth', True) for p in m.polygons]; return o
+
+
+def jars(origin, r):
+    """Working stock: a glass jar for each accession, a third of it eaten by tests over the years."""
+    g = glass(); lid = nodes('lid')[0]; lid.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.30, .33, .33, 1); lid.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1; lid.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .34; tag = paper('tag', (.80, .82, .74), .1); proto = {}
+    TINT = dict(linum=(.46, .13, .020), triticum=(.62, .30, .075), faba=(.30, .060, .026), agrostemma=(.030, .018, .013), adonis=(.22, .24, .09), centaurea=(.60, .62, .56), campanula=(.52, .15, .03))
+    for n in TINT:
+        had = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, n + '.glb')); o = [q for q in bpy.data.objects if q not in had and q.type == 'MESH'][0]; d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .05; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d'); R = max(max(abs(c) for c in v.co) for v in o.data.vertices); o.parent = None; o.hide_render = True; o.location = (0, 0, -5)
+        m = nodes('coat ' + n)[0]; b = m.node_tree.nodes['Principled BSDF']; at = m.node_tree.nodes.new('ShaderNodeObjectInfo'); h = m.node_tree.nodes.new('ShaderNodeHueSaturation'); h.inputs['Color'].default_value = (*TINT[n], 1); mr = m.node_tree.nodes.new('ShaderNodeMapRange'); mr.inputs[3].default_value = .62; mr.inputs[4].default_value = 1.45; m.node_tree.links.new(at.outputs['Random'], mr.inputs[0]); m.node_tree.links.new(mr.outputs[0], h.inputs['Value']); m.node_tree.links.new(h.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .28; o.data.materials.clear(); o.data.materials.append(m); proto[n] = (o, R)
+    names = ['linum', 'triticum', 'faba', 'agrostemma', 'linum', 'campanula', 'triticum', 'centaurea', 'faba', 'adonis', 'linum', 'campanula']
+    x0, y0, z0 = origin
+    for i, n in enumerate(names):
+        cx = x0 + (i // 2) * .058 + r.gauss(0, .0015); cy = y0 + (i % 2) * .110 + r.gauss(0, .003); rad = .0245; hgt = .098; level = r.uniform(.052, .078)
+        j = lathe('jar', [(0, .001), (rad - .004, 0), (rad, .003), (rad, hgt * .80), (rad * .84, hgt * .90), (rad * .84, hgt), (rad * .78, hgt), (rad * .78, hgt * .9), (rad - .0022, hgt * .79), (rad - .0022, .006), (0, .005)], g); j.location = (cx, cy, z0)
+        c = lathe('lid', [(0, hgt + .009), (rad * .86, hgt + .009), (rad * .93, hgt + .007), (rad * .93, hgt - .008), (rad * .88, hgt - .008)], lid); c.location = (cx, cy, z0)
+        o, R = proto[n]; size = .0021 if n not in ('faba', 'triticum') else .0034; k = size / R; bed = lathe('bed', [(0, level - .002), (rad - .0052, level - .002), (rad - .0052, .007), (0, .007)], o.data.materials[0]); bed.location = (cx, cy, z0)
+        for q in range(520 if size < .003 else 300):
+            top = q % 4 == 0; a = r.uniform(0, 6.2832); rr = rad - .0024 - size * .62 if not top else (rad - .005) * r.random() ** .5; z = r.uniform(.007 + size * .5, level) if not top else level + r.uniform(-.001, .0014); e = bpy.data.objects.new('s', o.data); bpy.context.collection.objects.link(e); e.scale = [k] * 3; e.rotation_euler = (r.uniform(0, 6.3), r.uniform(0, 6.3), r.uniform(0, 6.3)); e.location = (cx + math.cos(a) * rr, cy + math.sin(a) * rr, z0 + z)
+        box('tag', cx - rad - .0004, cy, z0 + hgt * .42, .0006, .026, .020, tag, 0)
 
 
 def aisle(shot):
-    """Two banks of drawers, a wet floor gone to ice, one lamp in three still on."""
-    s = reset(); s.render.film_transparent = False; s.world.node_tree.nodes['Background'].inputs[1].default_value = .05; steel = frosted('steel', (.40, .44, .45), 1, .24, .46, .60); dark = frosted('dark', (.17, .20, .205), 1, .3, .5, .4); card = paper('card', (.74, .79, .75), .1); mats = (steel, dark, card, ice())
-    front(.30, .15, 0, mats, frost=1100); proto = [o for o in bpy.data.objects]; col = bpy.data.collections.new('drawer'); [(bpy.context.collection.objects.unlink(o), col.objects.link(o)) for o in proto]
-    r = random.Random(4)
+    """Two banks of drawers, a floor somebody mops, one lamp in three still on, and one drawer pulled out for work."""
+    s = reset(); s.render.film_transparent = False; s.cycles.max_bounces = 9; s.cycles.transmission_bounces = 8; s.world.node_tree.nodes['Background'].inputs[1].default_value = .05; steel = frosted('steel', (.40, .44, .45), 1, .24, .46, .54); dark = frosted('dark', (.17, .20, .205), 1, .3, .5, .4); icy = ice(); protos = []
+    for k, c in enumerate(((.74, .79, .75), (.80, .82, .74), (.66, .70, .62))):   # three drawers that aged differently, so the bank never repeats itself in step
+        had = set(bpy.data.objects); front(.30, .15, 0, (frosted('steel%d' % k, tuple(v * (1, .84, 1.12)[k] for v in (.40, .44, .45)), 1, .22 + .05 * k, .46 + .04 * k, (.60, .48, .66)[k]), dark, paper('card%d' % k, c, .1), icy), frost=1100, seed=k + 1); col = bpy.data.collections.new('drawer%d' % k); [(bpy.context.collection.objects.unlink(o), col.objects.link(o)) for o in set(bpy.data.objects) - had]; protos.append(col)
+    r = random.Random(4); OPEN = (1, 3, 4)
     for side in (-1, 1):
         for i in range(26):
             for j in range(13):
-                e = bpy.data.objects.new('i', None); e.instance_type = 'COLLECTION'; e.instance_collection = col; bpy.context.collection.objects.link(e); pull = .16 if (side, i, j) == (1, 7, 6) else (.012 * (r.random() < .06)); e.location = (side * (.72 - pull), .5 + i * .312, .12 + j * .162); e.rotation_euler = (0, 0, -side * math.pi / 2)
-        if side == 1: box('body', .72 - .16 + .13, .5 + 7 * .312, .12 + 6 * .162 + .055, .24, .28, .10, steel, .002)
+                e = bpy.data.objects.new('i', None); e.instance_type = 'COLLECTION'; e.instance_collection = protos[r.choice((0, 0, 1, 2))]; bpy.context.collection.objects.link(e); pull = .40 if (side, i, j) == OPEN else r.uniform(.004, .022) * (r.random() < .10); e.location = (side * (.72 - pull) + r.gauss(0, .0006), .5 + i * .312, .12 + j * .162); e.rotation_euler = (r.gauss(0, .002), 0, -side * math.pi / 2)
         box('bank', side * .80, 4.6, 1.15, .12, 8.4, 2.3, dark, 0)
-    fl = frosted('floor', (.075, .09, .095), 0, .12, .34, .10, False); box('floor', 0, 4.5, -.01, 3, 10, .02, fl, 0); box('ceil', 0, 4.5, 2.42, 3, 10, .02, dark, 0); box('end', 0, 8.9, 1.2, 1.7, .04, 2.5, steel, 0); box('door', 0, 8.86, 1.02, .8, .03, 2.0, dark, .01)
-    for k, y in enumerate((1.4, 3.6, 5.8, 8.0)): area((0, y, 2.36), (0, y, 0), (26, 7, 24, 34)[k], .12, 1.2, (.90, 1, 1))
-    c = camera((-.30, .15, 1.30), (.16, 6, 1.10), 24, 1920, 1200); c.data.dof.use_dof = True; c.data.dof.focus_distance = 2.7; c.data.dof.aperture_fstop = 2.0
-    v = bpy.data.materials.new('mist'); v.use_nodes = True; N = v.node_tree.nodes; q = N.new('ShaderNodeVolumePrincipled'); q.inputs['Density'].default_value = .035; q.inputs['Color'].default_value = (.85, .95, 1, 1); v.node_tree.links.new(q.outputs[0], N['Material Output'].inputs['Volume']); N.remove(N['Principled BSDF']); box('mist', 0, 4.4, 1.2, 1.5, 8.6, 2.4, v, 0); shoot(shot)
+        box('plinth', side * .755, 4.6, .02, .05, 8.4, .085, dark, .004)
+    # the drawer on the bench of your own hip: thin folded sides, jars two deep
+    y, z = .5 + OPEN[1] * .312, .12 + OPEN[2] * .162; box('bottom', .52, y, z + .006, .40, .284, .003, steel, .0006); [box('side', .52, y + q * .142, z + .036, .40, .0022, .062, steel, .0006) for q in (-1, 1)]; [box('roll', .52, y + q * .142, z + .068, .40, .005, .004, steel, .001) for q in (-1, 1)]; box('hole', .725, y, z + .075, .02, .292, .15, nodes('void')[0], 0); jars((.355, y - .055, z + .009), r)
+    fl, t, N, L, b = nodes('floor'); g = N.new('ShaderNodeNewGeometry'); chip = N.new('ShaderNodeTexVoronoi'); chip.inputs['Scale'].default_value = 130; L.new(g.outputs['Position'], chip.inputs[0]); cr = N.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (.045, .058, .056, 1); cr.color_ramp.elements[1].color = (.125, .150, .142, 1); L.new(chip.outputs['Color'], cr.inputs[0]); L.new(cr.outputs[0], b.inputs['Base Color']); wear = N.new('ShaderNodeTexNoise'); wear.inputs['Scale'].default_value = 1.7; wear.inputs['Detail'].default_value = 6; L.new(g.outputs['Position'], wear.inputs[0]); wr = N.new('ShaderNodeMapRange'); wr.inputs[1].default_value = .35; wr.inputs[2].default_value = .7; wr.inputs[3].default_value = .10; wr.inputs[4].default_value = .36; L.new(wear.outputs[0], wr.inputs[0]); L.new(wr.outputs[0], b.inputs['Roughness'])
+    box('floor', 0, 4.5, -.01, 3, 10, .02, fl, 0); box('ceil', 0, 4.5, 2.42, 3, 10, .02, dark, 0); box('end', 0, 8.9, 1.2, 1.7, .04, 2.5, dark, 0)
+    door = frosted('door', (.46, .50, .50), .2, .3, .5, .42, False); box('frame', 0, 8.875, 1.04, .98, .05, 2.12, dark, .006); box('door', 0, 8.84, 1.02, .84, .05, 1.98, door, .02); box('seal', 0, 8.862, 1.02, .90, .03, 2.04, nodes('rubber')[0], .01); bpy.data.materials['rubber'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.012, .014, .014, 1)
+    [box('hinge', -.44, 8.80, q, .10, .05, .12, steel, .008) for q in (.42, 1.62)]; box('lever', .28, 8.76, 1.02, .22, .035, .045, steel, .012); box('keep', .38, 8.79, 1.02, .06, .06, .16, steel, .008); box('kick', 0, 8.812, .16, .80, .004, .24, steel, .001)
+    for k, y in enumerate((1.4, 3.6, 5.8, 8.0)):
+        area((0, y, 2.36), (0, y, 0), (30, 7, 24, 34)[k], .12, 1.2, (.90, 1, 1)); box('lamp', 0, y, 2.395, .17, 1.3, .03, steel, .004)
+    area((-.05, 1.05, 1.75), (.46, 1.44, .82), 3.2, .22, .16, (1, .90, .76))   # the clip-on lamp of whoever is working here
+    c = camera((-.30, .15, 1.30), (.16, 6, 1.10), 24, 2560, 1600); c.data.dof.use_dof = True; c.data.dof.focus_distance = 1.75; c.data.dof.aperture_fstop = 2.8
+    v = bpy.data.materials.new('mist'); v.use_nodes = True; N = v.node_tree.nodes; q = N.new('ShaderNodeVolumePrincipled'); q.inputs['Density'].default_value = .028; q.inputs['Color'].default_value = (.85, .95, 1, 1); v.node_tree.links.new(q.outputs[0], N['Material Output'].inputs['Volume']); N.remove(N['Principled BSDF']); box('mist', 0, 5.4, 1.2, 1.5, 6.6, 2.4, v, 0); shoot(shot)
 
 
 def seal(shot):
@@ -177,6 +234,10 @@ def seal(shot):
                 # kidney outline, the curled embryo inside it, dots for the coat
                 kx, ky = x / .47, (y + .02) / .40; t = math.atan2(ky, kx); kr = math.hypot(kx, ky) / (1 - .34 * math.exp(-((t + 1.571) / .42) ** 2)); m = 1 / (1 + math.exp((kr - 1) * 42)); h += .060 * m * (1 - .35 * kr ** 2)
                 c = abs(kr - .56); h -= .034 * math.exp(-(c / .05) ** 2) * m * (1 if t > -1.2 or t < -1.9 else 0); h += .012 * m * max(0, math.sin(t * 22)) * max(0, 1 - abs(kr - .82) / .10)
+            if shot == 'seal-cracked' and h > 0:   # old wax does not bend: it splits, and the halves shift
+                w = x * .94 + y * .34 + .10 * math.sin(y * 7) + .05 * math.sin(y * 19 + 1); gap = .022 + .016 * math.sin(y * 5 + 2)
+                if abs(w - .06) < gap: h = -.05
+                else: h += .035 * (1 if w > .06 else -.4) * (1 - min(1, abs(w - .06) * 1.6)); x += .045 if w > .06 else -.02; y += .03 if w > .06 else 0
             v.append((x, y, h + .004 * math.sin(x * 9 + ph[4]) * math.sin(y * 8 + ph[5])))
     for j in range(n):
         for k in range(n):
@@ -189,10 +250,32 @@ def seal(shot):
     c = camera((0, 0, 9), (0, 0, 0), 50, 420, 420); c.data.type = 'ORTHO'; c.data.ortho_scale = 2.75; shoot(shot)
 
 
+TILT = dict(triticum=(80, 4, -38), centaurea=(80, 10, -34), fagopyrum=(84, 24, -18), linum=(82, 10, -30), lathyrus=(66, 22, -20))
+CLEAR = dict(linum=.30, triticum=.34, campanula=.40, faba=.16, centaurea=.45, lathyrus=.22, adonis=.10, malva=.08, silene=.10, fagopyrum=.06)
+
+
 def seed(shot):
-    s = reset(); name = shot.split('-')[1]; bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, name + '.glb')); o = [q for q in bpy.context.selected_objects if q.type == 'MESH'][0]; r = max(max(abs(c) for c in p.co) for p in o.data.vertices); o.rotation_mode = 'XYZ'; o.scale = [1 / r] * 3; o.rotation_euler = (math.radians(78), math.radians(14), math.radians(-24)); m = o.data.materials[0]; m.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = .15
-    s.world.node_tree.nodes['Background'].inputs[1].default_value = .35; area((-6, -5, 7), (0, 0, 0), 700, 2.2, 2.2, (1, .98, .95)); area((7, -3, 0), (0, 0, 0), 160, 3, 5, (.8, .92, 1)); area((1, 6, -1), (0, 0, 0), 130, 5, 2, (.85, .95, 1))
-    c = camera((0, -20, 0), (0, 0, 0), 50, 640, 640); c.data.type = 'ORTHO'; c.data.ortho_scale = 2.5; shoot(shot)
+    """One seed, two centimetres from the front glass of a macro lens."""
+    s = reset(); name = shot.split('-')[1]; bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, name + '.glb')); o = [q for q in bpy.context.selected_objects if q.type == 'MESH'][0]; r = max(max(abs(c) for c in p.co) for p in o.data.vertices); o.rotation_mode = 'XYZ'; o.scale = [1 / r] * 3; o.rotation_euler = [math.radians(v) for v in TILT.get(name, (78, 14, -24))]
+    m = o.data.materials[0]; t = m.node_tree; N, L = t.nodes, t.links; b = N['Principled BSDF']; tc = N.new('ShaderNodeTexCoord').outputs['Object']; wet = b.inputs['Roughness'].default_value
+    bpy.context.view_layer.update(); back = max((o.matrix_world @ v.co).y for v in o.data.vertices)
+    def tex(scale, detail=4): n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale / r; n.inputs['Detail'].default_value = detail; L.new(tc, n.inputs[0]); return n.outputs[0]
+    def fit(src, a, b_, c, d): n = N.new('ShaderNodeMapRange'); L.new(src, n.inputs[0]); n.inputs[1].default_value, n.inputs[2].default_value, n.inputs[3].default_value, n.inputs[4].default_value = a, b_, c, d; return n.outputs[0]
+    # no two square millimetres of a dry coat have the same colour, and every hollow keeps some dust
+    coat = b.inputs['Base Color'].links[0].from_socket if b.inputs['Base Color'].links else None; hsv = N.new('ShaderNodeHueSaturation'); L.new(coat, hsv.inputs['Color']); L.new(fit(tex(3.2, 7), .3, .7, .66, 1.36), hsv.inputs['Value']); L.new(fit(tex(2.1, 5), .3, .7, .488, .512), hsv.inputs['Hue']); L.new(fit(tex(5, 6), .3, .7, .82, 1.18), hsv.inputs['Saturation'])
+    freck = N.new('ShaderNodeMix'); freck.data_type = 'RGBA'; freck.blend_type = 'MULTIPLY'; L.new(fit(tex(46, 3), .58, .70, 0, .55), freck.inputs[0]); L.new(hsv.outputs[0], freck.inputs[6]); freck.inputs[7].default_value = (.36, .24, .17, 1)
+    dust = N.new('ShaderNodeMix'); dust.data_type = 'RGBA'; ge = N.new('ShaderNodeNewGeometry'); po = fit(ge.outputs['Pointiness'], .40, .50, .55, .0); mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; L.new(po, mu.inputs[0]); L.new(fit(tex(60, 4), .42, .62, 0, 1), mu.inputs[1]); L.new(mu.outputs[0], dust.inputs[0]); L.new(freck.outputs[2], dust.inputs[6]); dust.inputs[7].default_value = (.40, .37, .31, 1); L.new(dust.outputs[2], b.inputs['Base Color'])
+    clear = CLEAR.get(name, 0); b.inputs['Subsurface Weight'].default_value = clear; b.inputs['Subsurface Radius'].default_value = (.34, .15, .06); b.inputs['Subsurface Scale'].default_value = .5
+    L.new(fit(tex(7, 6), .3, .7, max(.10, wet * .72), min(.95, wet * 1.55)), b.inputs['Roughness']); b.inputs['Coat Weight'].default_value = .28 if wet < .4 else .06; b.inputs['Coat Roughness'].default_value = .22
+    k = dict(lathyrus=.42, triticum=.5, campanula=.4, linum=.16, centaurea=.4, faba=.24, silene=.55, fagopyrum=.7, malva=.8).get(name, .9); h = None
+    for sc, w in ((120, .004), (34, .010), (9, .020)):   # cell walls, single cells, then the slow unevenness of something that dried
+        q = N.new('ShaderNodeBump'); q.inputs['Strength'].default_value = min(1, k + .1); q.inputs['Distance'].default_value = w * k; L.new(tex(sc, 3), q.inputs['Height'])
+        if h: L.new(h.outputs[0], q.inputs['Normal'])
+        h = q
+    L.new(h.outputs[0], b.inputs['Normal'])
+    bpy.ops.mesh.primitive_plane_add(size=9, location=(0, back + .004, 0), rotation=(math.pi / 2, 0, 0)); bpy.context.object.is_shadow_catcher = True
+    s.world.node_tree.nodes['Background'].inputs[1].default_value = .30; area((-3.4, -6.2, 6.4), (0, 0, 0), 780, 2.6, 1.7, (1, .97, .92)); area((6, -5, -1), (0, 0, 0), 90, 1.2, 5, (.78, .90, 1)); area((.8, -7, -4.5), (0, 0, 0), 26, 4, 1, (.9, .96, 1)); area((3.4, 1.2, 4.2), (0, 0, 0), 90, 1.0, 1.0, (1, .95, .86))
+    c = camera((0, -9, 0), (0, 0, 0), 116, 900, 900); c.data.dof.use_dof = True; c.data.dof.focus_distance = 9 - .62; c.data.dof.aperture_fstop = .30; s.cycles.max_bounces = 7; shoot(shot)
 
 
 for q in SHOTS:

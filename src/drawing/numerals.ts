@@ -144,7 +144,7 @@ const HAND: Record<string, readonly (readonly Point[])[]> = {
   ],
 };
 
-const curve = (p: readonly Point[], per = 9): Point[] => {
+const curve = (p: readonly Point[], per = 16): Point[] => {
   const out: Point[] = [];
   for (let i = 0; i < p.length - 1; i++) {
     const [a, b, c, d] = [
@@ -175,13 +175,13 @@ function inked(line: readonly Point[]): string {
   const left: string[] = [];
   const right: string[] = [];
   line.forEach((p, i) => {
-    const a = line[Math.max(0, i - 2)] as Point;
-    const b = line[Math.min(line.length - 1, i + 2)] as Point;
+    const a = line[Math.max(0, i - 3)] as Point;
+    const b = line[Math.min(line.length - 1, i + 3)] as Point;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const t = i / (line.length - 1);
     const press = 2.1 + 8 * Math.max(0, (b[1] - a[1]) / l) ** 1.7;
     const half =
-      (press * Math.min(1, 0.35 + t * 5, 0.3 + (1 - t) * 6)) / 2 + Math.sin(i * 2.1) * 0.12;
+      (press * Math.min(1, 0.35 + t * 5, 0.3 + (1 - t) * 6)) / 2 + Math.sin(i * 1.3) * 0.06;
     const [x, y] = [(-(b[1] - a[1]) / l) * half, ((b[0] - a[0]) / l) * half];
     left.push(`${n(p[0] + x)} ${n(p[1] + y)}`);
     right.unshift(`${n(p[0] - x)} ${n(p[1] - y)}`);

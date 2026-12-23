@@ -1,6 +1,7 @@
 import { ACCESSIONS, FIRST } from '../content/accessions';
 import type { Content } from '../content/en';
 import { numeral } from '../drawing/numerals';
+import layers from '../content/layers.json' with { type: 'json' };
 import { ORDER } from '../motion/acts';
 
 export type Page = 'home' | 'catalogue' | 'adopt' | 'vault' | 'letters' | 'lost';
@@ -49,13 +50,25 @@ const PACKETS: readonly (readonly [
   ['vault', 'vault', 3],
   ['letters', 'letters', 4],
 ];
+const LAYERS: Record<string, number[]> = layers;
+type LayerName = 'inside' | 'front' | `packet${0 | 1 | 2 | 3 | 4}`;
+/** One real seed gummed to each packet, as collectors do. */
+const STUCK = ['agrostemma', 'faba', 'campanula', 'linum', 'triticum'] as const;
 /** The menu is one open drawer. Every packet in it is a page. */
-const drawer = ({ t, page, root }: Context): string => {
-  const picture = (name: string, cls: string): string =>
-    `<picture><source media="(max-width: 760px)" data-srcset="${root}img/${name}-t.webp"><img class="${cls}" data-src="${root}img/${name}-w.webp" alt="" decoding="async"></picture>`;
-  return `<dialog class="drawer" id="drawer" aria-label="${t.menu.label}"><div class="box">${picture('inside', 'layer')}
-<nav aria-label="${t.menu.label}"><ul>${PACKETS.map(([to, key, i]) => `<li style="--n:${i}"><a class="packet" href="${FILES[to]}"${to === page ? ' aria-current="page"' : ''}>${picture(`packet${i}`, 'layer')}<span>${t.menu[key]}</span></a></li>`).join('')}</ul></nav>
-<div class="face">${picture('front', 'layer')}<button type="button" class="shut">${t.menu.close}</button>
+const drawer = ({ t, page }: Context): string => {
+  const picture = (name: LayerName): string => {
+    // a layer is cut to its edges, and put back where the lens saw it
+    const at = (size: 'w' | 't'): string => {
+      const [x = 0, y = 0, w = 100, h = 60] = LAYERS[`${name}-${size}`] ?? [];
+      return [y, 100 - x - w, (size === 'w' ? 62.5 : 166.667) - y - h, x]
+        .map((v) => `${v.toFixed(2)}cqw`)
+        .join(' ');
+    };
+    return `<picture class="layer" style="--w:${at('w')};--t:${at('t')}"><source media="(max-width: 760px)" data-srcset="img/${name}-t.webp"><img data-src="img/${name}-w.webp" alt="" decoding="async"></picture>`;
+  };
+  return `<dialog class="drawer" id="drawer" inert aria-label="${t.menu.label}"><div class="box">${picture('inside')}
+<nav aria-label="${t.menu.label}"><ul>${PACKETS.map(([to, key, i]) => `<li style="--n:${i}"><a class="packet" href="${FILES[to]}"${to === page ? ' aria-current="page"' : ''}>${picture(`packet${i as 0}`)}<img class="stuck" data-src="img/seed-${STUCK[i]}.webp" alt="" decoding="async"><span>${t.menu[key]}</span></a></li>`).join('')}</ul></nav>
+<div class="face">${picture('front')}<button type="button" class="shut"><span>${t.menu.close}<span class="far">${t.menu.closeWhat}</span></span></button>
 <button type="button" class="sound plain" aria-pressed="false" data-on="${t.menu.on}" data-off="${t.menu.off}">${t.menu.sound}: <span>${t.menu.off}</span></button></div>
 </div></dialog>`;
 };
@@ -96,11 +109,35 @@ function act({ t }: Context, id: ActId): string {
     : '';
   const go =
     id === 'wait' || id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
-  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p class="told">${a.text}</p>${day ? '<p class="when" data-live></p>' : ''}${go}</div></section>`;
+  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p class="told"${id === 'again' ? ` data-live data-text="${a.text}"` : ''}>${put(a.text, { date: t.locale === 'ru-RU' ? 'через полгода' : 'next summer' })}</p>${day && id !== 'again' ? '<p class="when" data-live></p>' : ''}${go}</div></section>`;
 }
 
+/** Names on the other drawers, written by different hands. Columns and rows count from the open one. */
+const NEIGHBOURS = [
+  [-1, 2, 0],
+  [0, 2, 1],
+  [1, 2, 2],
+  [-1, 1, 3],
+  [0, 1, 4],
+  [1, 1, 5],
+  [-1, 0, 6],
+  [1, 0, 7],
+  [-1, -1, 8],
+  [0, -1, 9],
+  [1, -1, 10],
+  [0, -2, 11],
+] as const;
+const neighbours = NEIGHBOURS.map(([x, y, i]) => {
+  const a = ACCESSIONS[i] ?? FIRST;
+  return `<s style="--x:${x};--y:${y};--r:${((i * 37) % 5) - 2}" class="hand${i % 3}">${i % 4 === 1 ? a.latin : i % 4 === 3 ? `<del>${a.id}</del> ${a.viable}%` : `${a.id}${a.keeper ? ` ${a.keeper}` : ''}`}</s>`;
+}).join('');
+/** The front is cut to its edges too: this puts it back over the open slot. */
+const PLATE = ((): string => {
+  const [x = 0, y = 0, w = 100, h = 62.5] = LAYERS.front ?? [];
+  return [y, 100 - x - w, 62.5 - y - h, x].map((v) => `${v.toFixed(2)}cqw`).join(' ');
+})();
 const cabinet = (nobody: string): string =>
-  `<div class="cabinet" aria-hidden="true"><div class="wall"><u></u><div class="front"><b data-live data-nobody="${nobody}">${nobody}</b><i></i></div></div></div>`;
+  `<div class="cabinet" aria-hidden="true"><div class="wall">${neighbours}<u></u><div class="front"><em style="inset:${PLATE}"></em><b data-live data-nobody="${nobody}">${nobody}</b><i></i></div></div></div>`;
 
 /** The sheet ends at the vault wall: one drawer is still open. */
 function closing({ t }: Context): string {
@@ -111,18 +148,18 @@ function closing({ t }: Context): string {
 
 /** Places on the bench, per cent of its width and height, by hand: seeds poured out, then nudged apart. */
 const BENCH: readonly (readonly [number, number])[] = [
-  [13, 20],
-  [34, 14],
-  [54, 22],
-  [82, 17],
-  [24, 47],
-  [46, 52],
-  [67, 46],
-  [90, 50],
-  [14, 80],
-  [38, 84],
-  [61, 79],
-  [84, 83],
+  [12, 30],
+  [37, 33],
+  [63, 2],
+  [88, 0],
+  [27, 52],
+  [62, 35],
+  [87, 38],
+  [45, 50],
+  [11, 68],
+  [67, 59],
+  [41, 75],
+  [86, 72],
 ];
 const catalogue = ({ t, root }: Context): string => {
   const c = t.catalogue;
@@ -137,7 +174,7 @@ const catalogue = ({ t, root }: Context): string => {
   }).join('')}</ul><p class="bar" aria-hidden="true"><i></i>${c.bar}</p></section>`;
 };
 
-const adopt = ({ t }: Context): string => {
+const adopt = ({ t, root }: Context): string => {
   const f = t.adopt;
   const free = ACCESSIONS.filter((a) => a.state === 'free')
     .map((a) => a.id)
@@ -147,6 +184,7 @@ const adopt = ({ t }: Context): string => {
     `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<p class="small" id="${id}-hint">${hint}</p>` : ''}<p class="error" id="${id}-error" role="alert" data-live></p></div>`;
   return `<section class="page care"><div class="words"><h1>${f.title}</h1><p class="lead">${f.text}</p>
 <form class="adopt" novalidate data-errors="${JSON.stringify(errors).replaceAll('"', '&quot;')}">
+<img class="chosen" src="${root}img/seed-${FIRST.seed}.webp" width="720" height="720" alt="">
 ${field('seed', f.seed, `<select id="seed" name="seed" aria-describedby="seed-error">${ACCESSIONS.map((a) => `<option value="${a.id}">${a.id}, ${t.species[a.seed].name}</option>`).join('')}</select>`)}
 ${field('name', f.name, '<input id="name" name="name" maxlength="18" autocomplete="off" required aria-describedby="name-hint name-error">', f.nameHint)}
 ${field('mail', f.mail, '<input id="mail" name="mail" type="email" autocomplete="email" inputmode="email" required aria-describedby="mail-error">')}
@@ -164,23 +202,26 @@ ${cabinet(f.nobody)}</section>`;
 const vault = ({ t, root }: Context): string => {
   const v = t.vault;
   return `<section class="page aisle"><figure><img src="${root}img/aisle.webp" width="1920" height="1200" alt="" fetchpriority="high"></figure><div class="over"><h1>${v.title}</h1><p class="lead">${v.text}</p></div>
-<ul class="facts">${v.facts.map((f) => `<li><p class="big"><b class="vh">${f.figure} ${f.unit}</b>${numeral(f.figure)}<span aria-hidden="true">${f.unit}</span></p><p>${f.text}</p></li>`).join('')}</ul><p class="small">${v.source}</p></section>`;
+<ul class="facts">${v.facts.map((f, i) => `<li><div class="amount"><p class="big"><b class="vh">${f.figure} ${f.unit}</b>${numeral(f.figure)}<span aria-hidden="true">${f.unit}</span></p><p>${f.text}</p></div>${i ? `<img src="${root}img/seed-${i === 1 ? 'faba' : 'campanula'}.webp" width="560" height="560" alt="" loading="lazy">` : ''}</li>`).join('')}</ul><p class="small">${v.source}</p></section>`;
 };
 
-const letters = ({ t }: Context): string => {
+const letters = ({ t, root }: Context): string => {
   const l = t.letters;
-  return `<section class="page log"><h1>${l.title}</h1><p class="lead">${l.text}</p>
-<ol>${Object.entries(l.stages)
+  const s = t.species[FIRST.seed];
+  return `<section class="page log"><div class="opening"><h1>${l.title}</h1><p class="lead">${l.text}</p></div>
+<div class="lines"><ol>${Object.entries(l.stages)
     .map(
       ([day, text]) =>
         `<li data-day="${day}"><b>${t.day} ${day}</b><span class="date" data-live></span><span>${text}</span></li>`,
     )
     .join('')}</ol>
-<div class="letter"><h2>${l.sampleTitle}</h2>${l.sample.map((p) => `<p>${p}</p>`).join('')}<p class="signed">${l.signed}</p></div></section>`;
+<div class="letter"><h2>${l.sampleTitle}</h2>${l.sample.map((p) => `<p>${p}</p>`).join('')}<p class="signed">${l.signed}</p><img src="${root}img/seal.webp" width="336" height="336" alt="" loading="lazy"></div></div>
+<figure class="mounted pressed"><img src="${root}img/herbarium.webp" width="1660" height="2420" alt="${l.plant}">
+<figcaption><i lang="la" data-f="latin">${FIRST.latin}</i><span data-f="name">${s.name}</span><span data-f="place">${s.place}</span><span>${t.label.number} <span data-f="id">${FIRST.id}</span>, <span data-f="year">${FIRST.year}</span></span></figcaption></figure></section>`;
 };
 
-const lost = ({ t }: Context): string =>
-  `<section class="page lost"><div class="empty" aria-hidden="true"></div><h1>${t.lost.title}</h1><p class="lead">${t.lost.text}</p><p class="go">${seal('./', t.lost.back)}</p></section>`;
+const lost = ({ t, root }: Context): string =>
+  `<section class="page lost"><div class="empty" aria-hidden="true"><img src="${root}img/packet4-w.webp" alt=""><img src="${root}img/seed-linum.webp" alt=""><b data-live>404</b></div><h1>${t.lost.title}</h1><p class="lead">${t.lost.text}</p><p class="go">${seal('./', t.lost.back)}</p></section>`;
 
 const BODY: Record<Page, (c: Context) => string> = {
   home: (c) =>

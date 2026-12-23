@@ -23,10 +23,13 @@ export function complain(form: HTMLFormElement, id: string, text: string): void 
   const line = form.querySelector(`#${id}-error`);
   const input = form.querySelector(`#${id}`);
   if (line) line.textContent = text;
+  // the wax on the button splits too, so the answer is where the hand still is
+  form.classList.toggle('cracked', Boolean(text));
   if (text) input?.setAttribute('aria-invalid', 'true');
   else input?.removeAttribute('aria-invalid');
 }
 export const clear = (form: HTMLFormElement): void => {
+  form.classList.remove('cracked');
   for (const e of all('.error', form)) e.textContent = '';
   for (const e of all('[aria-invalid]', form)) e.removeAttribute('aria-invalid');
 };

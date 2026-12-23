@@ -157,8 +157,8 @@ function roots(s: Sheet): { tip: Point; angle: number } {
   return { tip, angle: Math.atan2(tip[1] - q[1], tip[0] - q[0]) };
 }
 
-/** The whole life of one accession, from the seed to the next seed. */
-export function draw(a: Accession): Drawing {
+/** The whole life of one accession, from the seed to the next seed. Pressed, it has no soil around it. */
+export function draw(a: Accession, pressed = false): Drawing {
   const s = new Sheet(random(Number(a.id)));
   const r = s.random;
   const H = a.height;
@@ -168,7 +168,10 @@ export function draw(a: Accession): Drawing {
     return lean * Math.sin(t * 2.4) + Math.sin(t * 7 + lean) * 1.3 * Math.min(1, t * 6);
   };
   const { tip, angle } = roots(s);
+  const before = s.indices.length;
   soil(s, GROUND, tip);
+  if (pressed) s.indices.length = before;
+  else palette(s, H * 0.52);
 
   const grass = a.leaf === 'grass';
   const cot = grass ? GROUND : 33;
@@ -196,6 +199,8 @@ export function draw(a: Accession): Drawing {
   const nodes: { x: number; y: number; side: number; day: number }[] = [];
   const stem: Point[] = [];
   for (let y = 0.8; y <= H; y += 1.25) stem.push([sx(y), y]);
+  // into the base of the flower, not up to it
+  stem.push([sx(H), H + 0.9]);
   const drawStem = (): void => {
     s.body(
       stem,
@@ -272,7 +277,7 @@ export function draw(a: Accession): Drawing {
       const born = Math.max(risen(ny), day === 9 ? 6.2 : 0);
       const g = {
         from: born,
-        to: Math.min(day === 9 ? 9 : 158, born + (day === 9 ? 2.3 : 22)),
+        to: Math.min(day === 9 ? 9 : 158, born + (day === 9 ? 2.3 : 15)),
         close: false,
       };
       const put = (side: number, close: boolean): void => {
@@ -280,8 +285,9 @@ export function draw(a: Accession): Drawing {
         const draft = {
           ...g,
           close: isHero,
-          to: isHero ? 39 : g.to,
-          from: isHero ? Math.min(g.from, 24) : g.from,
+          fine: day === 39 || day === 69,
+          to: day === 39 ? 39 : g.to,
+          from: day === 39 ? Math.min(g.from, 24) : g.from,
         };
         const shape = leaf(s, a.leaf, sx(ny), ny, 1.57 - side * (0.72 + r() * 0.28), length, draft);
         if (isHero) hero = shape;
@@ -327,13 +333,14 @@ export function draw(a: Accession): Drawing {
     });
   }
   capsule(s, a, head);
+  if (!pressed && !grass) petal(s, head[0] - 9, head[1] - 11, 2.5, 15);
 
   drawStem();
   for (const f of later) f();
 
   const top: Point = [sx(H), H];
   const cockle = a.flower === 'cockle';
-  if (cockle) calyx(s, top[0], top[1], 1, 118, 129, 0.13);
+  if (cockle) calyx(s, top[0], top[1], 1, 112, 122, 0.13);
   else bud(s, a.flower, top[0], top[1], 1, 116, 129);
   const throat: Point = [top[0], top[1] + (cockle ? 11.5 : a.flower === 'ear' ? 18 : 6)];
   if (cockle)
@@ -372,6 +379,64 @@ export function draw(a: Accession): Drawing {
       head,
     },
   };
+}
+
+/** One petal of the finished flower, dry and curled, on its way down. */
+function petal(s: Sheet, x: number, y: number, angle: number, length: number): void {
+  const mid = sweep(x, y, angle, length, 0.9, 16);
+  const rail = (side: number): Point[] =>
+    mid.map((p, i) => {
+      const t = i / 16;
+      const b = mid[Math.min(16, i + 1)] ?? p;
+      const o = mid[Math.max(0, i - 1)] ?? p;
+      const l = Math.hypot(b[0] - o[0], b[1] - o[1]) || 1;
+      const w =
+        length * (0.05 + 0.36 * Math.sin(Math.PI * 0.68 * t) ** 1.5) * (side > 0 ? 1 : 0.62) +
+        0.3 * Math.sin(t * 17 + side);
+      return [p[0] - ((b[1] - o[1]) / l) * w * side, p[1] + ((b[0] - o[0]) / l) * w * side];
+    });
+  const [a, b] = [rail(1), rail(-1)];
+  s.fill(a, b, { from: 166, to: 168, kind: Kind.Paper });
+  s.fill(a, b, { from: 168, to: 171, kind: Kind.Pigment });
+  for (let i = 1; i < 12; i++)
+    s.stroke(
+      a.map((p, j) => {
+        const q = b[j] ?? p;
+        const k = 0.5 + (i / 12 - 0.5) * (0.4 + 0.6 * (j / 16));
+        return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] as Point;
+      }),
+      0.13,
+      { from: 168, to: 170 },
+      0.1,
+    );
+  s.stroke([...a, ...[...b].reverse()], 0.26, { from: 166, to: 170 }, 0.5);
+}
+
+/** While nothing happens, somebody mixes the colour of the flower on the empty part of the sheet. */
+function palette(s: Sheet, y: number): void {
+  const dabs = [
+    [6, 55, 2.9, 0.1],
+    [15.5, 56.5, 2.3, 0.4],
+    [7, 47, 3.4, 0.66],
+    [16.5, 47.5, 4, 0.86],
+    [11.5, 36.5, 5.6, 1],
+  ] as const;
+  dabs.forEach(([dx, dy, r, close], i) => s.dab(dx, y + dy, r, close, 60 + i * 1.3));
+  const m = { from: 67, to: 68 };
+  // the last one is right, and gets a tick
+  s.stroke(
+    [
+      [18.2, y + 35.6],
+      [19.3, y + 33.8],
+      [20.1, y + 34.8],
+      [22.6, y + 40],
+    ],
+    0.5,
+    m,
+    0.3,
+  );
+  for (const [dx, dy, r] of dabs.slice(0, 2))
+    s.stroke(sweep(dx - r * 1.2, y + dy - r * 0.7, 0.5, r * 2.8, 0.15, 6), 0.32, m, 0.2);
 }
 
 /** Ripe and open at the top. The seeds that fall from it are the real ones again. */

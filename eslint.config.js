@@ -9,6 +9,9 @@ export default ts.config(
     files: ['scripts/**'],
     languageOptions: {
       globals: {
+        document: 'readonly',
+        URL: 'readonly',
+        location: 'readonly',
         OffscreenCanvas: 'readonly',
         createImageBitmap: 'readonly',
         fetch: 'readonly',

@@ -15,6 +15,23 @@ export function catalogue(): void {
 export function letters(): void {
   const a = current();
   const inked = inkedDay(a);
+  const facts = words().facts[a.id];
+  const label = {
+    latin: a.latin,
+    name: facts?.name,
+    place: facts?.place,
+    id: a.id,
+    year: String(a.year),
+  };
+  for (const [key, text] of Object.entries(label)) one(`[data-f=${key}]`).textContent = text ?? '';
+  const plant = one<HTMLImageElement>('.mounted img');
+  // only the first accession has a pressed plant to show, the rest have their portrait in ink
+  const real = a.seed === 'agrostemma';
+  plant.src = plant.src.replace(
+    /(herbarium|plant-\w+)\.webp/,
+    `${real ? 'herbarium' : `plant-${a.seed}`}.webp`,
+  );
+  one('.mounted').classList.toggle('pressed', real);
   const format = new Intl.DateTimeFormat(words().locale, { day: 'numeric', month: 'long' });
   let ahead = 0;
   for (const li of all('.log li')) {

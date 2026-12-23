@@ -37,7 +37,6 @@ export const ORDER = [
   'again',
 ] as const;
 
-const DRY = 5;
 const SOAKED = -900;
 const shot = (x: number, y: number, h: number, roll = 0): Shot => ({ x, y, h, roll });
 
@@ -57,9 +56,12 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
   const w = m.leafWidth;
   const half = m.top * 0.52;
   const seed = phone
-    ? shot(0, -1.95 * k, Math.max(8.8, 4.3 / wide) * k)
-    : shot(-1.22 * wide * k, -0.05, 5.7 * k);
-  const root = phone ? shot(0, -2.7 * k, seed.h) : shot(seed.x * 1.05, -1.35 * k, 6.8 * k);
+    ? shot(0, -1.78 * k, Math.max(8.8, 4.3 / wide) * k)
+    : shot(-1.22 * wide * k, -0.28 * k, 5.8 * k);
+  const root = phone ? shot(0, -2.4 * k, seed.h) : shot(seed.x * 1.05, -1.35 * k, 6.8 * k);
+
+  // no wash on the bare sheet: its edge waits above the frame
+  const dry = 5.4 * k + 1;
 
   const act = (id: string, grown: Pair, desk: Pair2, hand: Pair2, more: Partial<Act> = {}): Act => {
     const [from, to] = phone ? hand : desk;
@@ -76,16 +78,16 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
     };
   };
   return [
-    act('seed', [1, 1], [seed], [seed], { flood: [DRY, DRY], engrave: [0, 0] }),
+    act('seed', [1, 1], [seed], [seed], { flood: [dry, dry], engrave: [0, 0] }),
     act('root', [1, 2.35], [seed, root], [seed, root], {
-      flood: [DRY, (phone ? -12 : -7.5) * k],
+      flood: [dry, (phone ? -30 : -8.5) * k],
       engrave: [0, 1],
     }),
     act(
       'hair',
-      [2.6, 4],
+      [2.9, 4.4],
       [shot(tx - 1.5, ty + 3.4, 12.5, -0.1), shot(tx + 0.6, ty + 0.9, 11, 0.04)],
-      [shot(tx - 2.5, ty - 1.5, 15), shot(tx - 1.6, ty - 2.4, 14)],
+      [shot(tx - 1.8, ty + 0.2, 13), shot(tx - 0.6, ty - 0.9, 12)],
     ),
     act(
       'stem',
@@ -102,7 +104,7 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
     ),
     act(
       'leaf',
-      [24, 39],
+      [35, 39.6],
       [
         shot(lx + w * 0.5, ly - w * 0.5, w * 3.1, m.leafAngle - 0.62),
         shot(lx + w * 0.4, ly - w * 0.4, w * 2.6, m.leafAngle - 0.5),
@@ -122,19 +124,19 @@ export function stage(m: Landmarks, reach: number, wide: number): readonly Act[]
     }),
     act(
       'bud',
-      [114, 129],
+      [119, 129],
       [shot(bx + 14, by - 4, 40), shot(bx + 13, by, 36)],
       [shot(bx, by - 13, 52)],
-      { air: [0.42, 0.5], tone: [0.775, 0.815, 0.8] },
+      { air: [0.3, 0.5], tone: [0.775, 0.815, 0.8] },
     ),
     act(
       'flower',
       [146, 159.5],
-      [shot(fx - petal * 0.66, fy + 1, petal * 2.1), shot(fx - petal * 0.54, fy + 1, petal * 1.72)],
+      [shot(fx - petal * 0.84, fy + 1, petal * 2.2), shot(fx - petal * 0.74, fy + 1, petal * 1.86)],
       [shot(fx, fy - petal * 0.75, petal * 3.7), shot(fx, fy - petal * 0.62, petal * 3.2)],
       { tone: [0.885, 0.905, 0.878] },
     ),
-    act('again', [170, 189], [shot(hx + 21, hy - 7, 54)], [shot(hx, hy - 17, 66)], {
+    act('again', [177.5, 190], [shot(hx + 21, hy - 7, 54)], [shot(hx, hy - 17, 66)], {
       tone: [0.84, 0.868, 0.85],
     }),
   ];

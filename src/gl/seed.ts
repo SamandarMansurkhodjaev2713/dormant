@@ -29,51 +29,38 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { SeedName } from '../content/accessions';
 import { FULL, PAPER } from './chunks';
 import { triangle } from './paper';
+import type { SeedData } from './seed-file';
 
-export interface SeedMesh {
-  readonly geometry: BufferGeometry;
-  readonly reach: number;
-  readonly roughness: number;
-}
+/** How rough the single coat cells feel, 0 polished to 1 sandpaper. */
+const RELIEF: Record<SeedName, number> = {
+  agrostemma: 0.9,
+  papaver: 0.8,
+  lathyrus: 0.22,
+  triticum: 0.35,
+  campanula: 0.3,
+  adonis: 0.8,
+  linum: 0.07,
+  centaurea: 0.25,
+  faba: 0.1,
+  silene: 0.4,
+  fagopyrum: 0.4,
+  malva: 0.6,
+};
 
-/** Reads the file written by scripts/pack-seeds.mjs. */
-export async function loadSeed(root: string, name: SeedName, light: boolean): Promise<SeedMesh> {
-  const answer = await fetch(`${root}models/${name}${light ? '-s' : ''}.seed`);
-  if (!answer.ok) throw new Error(`seed ${name}: ${answer.status}`);
-  const buffer = await answer.arrayBuffer();
-  await MeshoptDecoder.ready;
-  const head = new DataView(buffer, 0, 32);
-  const vertices = head.getUint32(0, true);
-  const indices = head.getUint32(4, true);
-  let offset = 32;
-  const part = (
-    i: number,
-    count: number,
-    size: number,
-    mode: 'ATTRIBUTES' | 'TRIANGLES',
-  ): Uint8Array => {
-    const length = head.getUint32(16 + i * 4, true);
-    const out = new Uint8Array(count * size);
-    MeshoptDecoder.decodeGltfBuffer(out, count, size, new Uint8Array(buffer, offset, length), mode);
-    offset += length;
-    return out;
-  };
-  const position = part(0, vertices, 8, 'ATTRIBUTES');
-  const normal = part(1, vertices, 4, 'ATTRIBUTES');
-  const color = part(2, vertices, 4, 'ATTRIBUTES');
-  const index = part(3, indices, 4, 'TRIANGLES');
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Int16Array(position.buffer), 4, true));
-  geometry.setAttribute('normal', new BufferAttribute(new Int8Array(normal.buffer), 4, true));
-  geometry.setAttribute('color', new BufferAttribute(color, 4, true));
-  geometry.setIndex(new BufferAttribute(new Uint32Array(index.buffer), 1));
-  geometry.computeBoundingSphere();
-  return { geometry, reach: head.getFloat32(8, true), roughness: head.getFloat32(12, true) };
-}
+/** How much light the coat lets in: a dry bean is a wall, a flax seed is amber. */
+const CLEAR: Partial<Record<SeedName, number>> = {
+  linum: 1,
+  campanula: 0.8,
+  triticum: 0.7,
+  centaurea: 0.55,
+  lathyrus: 0.4,
+  faba: 0.35,
+  adonis: 0.25,
+  agrostemma: 0.12,
+};
 
 /** The lamp stand of a stereo microscope: one wide soft box above, a cold window opposite, a dark room. */
 function studio(renderer: WebGLRenderer): Texture {
@@ -97,10 +84,12 @@ function studio(renderer: WebGLRenderer): Texture {
     m.lookAt(0, 0, 0);
     scene.add(m);
   };
-  panel(7, 3.4, -4, 5, 5, 9.5, 9.2, 8.6);
+  // two tubes with a gap between them: that is what a wet highlight looks like close up
+  panel(6.6, 1.35, -4, 5.6, 4.6, 15, 14.4, 13.2);
+  panel(6.6, 1.35, -4.2, 4.1, 6, 15, 14.4, 13.2);
   panel(2, 7, 7.5, -1.5, 3, 1.5, 1.9, 2.2);
   panel(8, 1.2, 1, -7, 2, 0.8, 0.95, 1);
-  panel(1.2, 1.2, 1.5, 3.2, 8, 7, 7, 7);
+  panel(0.8, 0.8, 1.5, 3.2, 8, 9, 9, 9);
   const pmrem = new PMREMGenerator(renderer);
   const target = pmrem.fromScene(scene, 0.02, 0.1, 40);
   scene.traverse((o) => {
@@ -119,7 +108,7 @@ ${PAPER}
 uniform sampler2D uColor, uDepth;
 uniform vec4 uLens;    // near, far, distance of the focal plane, strength in pixels
 uniform vec4 uShade;   // offset of the shadow in pixels, its softness, its weight
-uniform float uEngrave, uFocus;
+uniform vec2 uFull;   // size of the buffer, the picture may fill only a part of it
 out vec4 o;
 float depthAt(vec2 u) {
   float z = texture(uDepth, u).r;
@@ -131,21 +120,22 @@ vec3 agx(vec3 c) {
   // a gentle film shoulder: bright glints stay round instead of clipping to white
   c = max(vec3(0.), c);
   c = c * (1. + c * .10) / (1. + c * .72);
-  return pow(c, vec3(1. / 2.2));
+  c = pow(c, vec3(1. / 2.2));
+  return mix(c, c * c * (3. - 2. * c), .42);
 }
 void main() {
-  vec2 px = gl_FragCoord.xy, u = px / uRes;
+  vec2 px = gl_FragCoord.xy, u = px / uFull;
   vec4 sum = vec4(0.); float total = 0.;
   if (uBlur.x > 0.) {
     float own = circle(depthAt(u)), spin = hash(px) * 6.28;
     sum = texture(uColor, u); total = 1.;
     for (int i = 1; i < 44; i++) {
       float r = sqrt(float(i) / 44.) * uBlur.y, a = float(i) * 2.39996 + spin;
-      vec2 q = u + vec2(cos(a), sin(a)) * r / uRes;
+      vec2 q = u + vec2(cos(a), sin(a)) * r / uFull;
       float d = depthAt(q), c = circle(d), size = abs(c);
       if (c > own) size = min(size, max(abs(own), 0.) * 2. + 1.);
       float w = smoothstep(r - 1.5, r + 1.5, size + .8);
-      vec4 s = texture(uColor, q);
+      vec4 s = texture(uColor, min(q, uRes / uFull - .5 / uFull));
       sum += s * w * (1. + 1.5 * max(0., s.g - .7) * step(3., size)); total += w * (1. + 1.5 * max(0., s.g - .7) * step(3., size));
     }
     sum /= total;
@@ -156,8 +146,8 @@ void main() {
     for (int i = 0; i < 22; i++) {
       float r = sqrt((float(i) + .5) / 22.), a = float(i) * 2.39996 + spin;
       vec2 k = vec2(cos(a), sin(a)) * r;
-      shade += texture(uColor, u + (k * uShade.z - uShade.xy) / uRes).a;
-      near += texture(uColor, u + (k * uShade.z * .30 - uShade.xy * .22) / uRes).a;
+      shade += texture(uColor, u + (k * uShade.z - uShade.xy) / uFull).a;
+      near += texture(uColor, u + (k * uShade.z * .30 - uShade.xy * .22) / uFull).a;
     }
     shade = shade / 22.; near /= 22.;
   }
@@ -184,7 +174,7 @@ export class SeedView {
   readonly spin = new Object3D();
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(20, 1, 0.1, 100);
-  private readonly lamp = new DirectionalLight(0xfff4e6, 2.6);
+  private readonly lamp = new DirectionalLight(0xfff0de, 4.1);
   private readonly material: MeshPhysicalMaterial;
   private readonly env: Texture;
   private target: WebGLRenderTarget;
@@ -193,10 +183,13 @@ export class SeedView {
   private readonly pen: Record<string, IUniform> = {
     uEngrave: { value: 0 },
     uCell: { value: 1 },
+    uTinted: { value: 1 },
+    uClear: { value: 0 },
     uFront: { value: new Vector4() },
     uGrit: { value: null },
   };
   reach = 2;
+  private relief = 1;
 
   constructor(
     private readonly renderer: WebGLRenderer,
@@ -213,8 +206,7 @@ export class SeedView {
       uLens: { value: new Vector4() },
       uShade: { value: new Vector4() },
       uBlur: { value: new Vector4() },
-      uEngrave: { value: 0 },
-      uFocus: { value: 0 },
+      uFull: { value: new Vector2(4, 4) },
     };
     this.quad = new Mesh(
       triangle(),
@@ -237,17 +229,20 @@ export class SeedView {
       vertexColors: true,
       metalness: 0,
       envMap: this.env,
-      envMapIntensity: 0.85,
-      clearcoatRoughness: 0.28,
+      envMapIntensity: 0.72,
+      clearcoatRoughness: 0.16,
     });
     this.pen.uGrit = shared.uFibre as IUniform;
     this.material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.pen);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vCoat; varying vec3 vCoatN;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm;',
+        )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvCoat = position; vCoatN = normal;',
+          '#include <begin_vertex>\nvCoat = position; vCoatN = normal; vForm = normalMatrix * mat3(instanceMatrix) * normalize(position);',
         )
         // the file stores the square root of the colour
         .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb;');
@@ -255,8 +250,8 @@ export class SeedView {
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vCoat; varying vec3 vCoatN;
-uniform float uEngrave, uCell; uniform vec4 uFront; uniform sampler2D uGrit;
+varying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm;
+uniform float uEngrave, uCell, uTinted, uClear; uniform vec4 uFront; uniform sampler2D uGrit;
 float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -276,9 +271,15 @@ vec3 g1 = grit(vCoat * 1.7);
 float cavity = vColor.a, patchy = n3(vCoat * 3.1), cells = n3(vCoat * 62.), grain = n3(vCoat * 25. + 7.);
 // raised parts have been rubbed smooth, hollows keep their dust
 roughnessFactor = clamp(roughnessFactor * (.72 + .5 * patchy + .3 * cells) + (1. - cavity) * .35, .1, 1.);
-diffuseColor.rgb *= .74 + .5 * patchy + .16 * (grain - .5);
-float dust = smoothstep(.62, .86, n3(vCoat * 19. + 3.) * .6 + n3(vCoat * 5. + 11.) * .5) * (1.15 - cavity * .55);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .39, .34), dust * .34);
+// a dry coat is never one colour: slow stains, then freckles, then the net of its own cells
+float stain = n3(vCoat * 1.7 + 21.), freckle;
+vec3 loose = vCoat + .05 * vec3(n3(vCoat * 23.), n3(vCoat * 23. + 9.), n3(vCoat * 23. + 17.));
+freckle = smoothstep(.54, .80, n3(loose * 29. + 2.) * .62 + n3(loose.zxy * 61.) * .16 + n3(vCoat * 7.) * .22);
+diffuseColor.rgb *= .66 + .62 * patchy + .18 * (grain - .5) + .22 * (cells - .5);
+diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(1e-4)), vec3(1. + (stain - .5) * .22, 1., 1. - (stain - .5) * .30));
+diffuseColor.rgb *= 1. - freckle * .42 * vec3(.7, .9, 1.);
+float dust = smoothstep(.62, .86, n3(vCoat * 19. + 3.) * .6 + n3(vCoat * 5. + 11.) * .5) * (1.15 - cavity * .55) * (.08 + .92 * smoothstep(.1, .8, uFront.y * 45.));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .38, .32), dust * .17);
 roughnessFactor = mix(roughnessFactor, .95, dust * .7);`,
         )
         .replace(
@@ -298,17 +299,39 @@ roughnessFactor = mix(roughnessFactor, .95, dust * .7);`,
 outgoingLight *= mix(.45, 1., smoothstep(.1, .9, cavity));
 float facing = saturate(dot(normalize(vNormal), normalize(vViewPosition)));
 outgoingLight += vColor.rgb * pow(1. - facing, 3.) * .5;
+// light that went in through the coat comes out again warmer: past the edge of the shadow, and where the seed is thin
+float wrap = saturate(dot(normalize(vNormal), normalize(vec3(-.5, .62, .6))) * .5 + .5);
+vec3 inner = pow(max(vColor.rgb, vec3(1e-4)), vec3(.62, .95, 1.25));
+outgoingLight += inner * uClear * (.34 * wrap * wrap + .62 * pow(1. - facing, 1.6) * (.35 + .65 * wrap)) * (.75 + .5 * patchy);
 if (uEngrave > 0.) {
-  // the same light, answered by a burin: a line gets wider where the coat gets darker
-  float tone = dot(normalize(vNormal), normalize(vec3(-.5, .62, .6)));
-  tone = saturate(tone * .72 + .34) * mix(.45, 1., smoothstep(.2, .95, cavity));
-  float shade = 1. - smoothstep(.02, .95, tone);
-  float ring = length(vCoat.xy + vec2(.0, .62)) * uCell + (g1.z - .5) * .5;
-  float cross_ = (vCoat.y * .8 - vCoat.x * .55 + vCoat.z * .3) * uCell;
-  float ink = rule(ring, .06 + .74 * shade);
-  ink = max(ink, rule(cross_, .8 * smoothstep(.55, 1., shade)));
-  ink = max(ink, 1. - smoothstep(.16, .27, facing));
-  vec3 cut = mix(vec3(.72, .79, .73), vec3(.006, .012, .010), ink);
+  // the same light, answered by a burin. A line swells where the coat turns from the lamp, breaks into dots
+  // where the light lies on it, and rides up and over every bump, because the hand followed the form.
+  vec3 lampward = normalize(vec3(-.52, .60, .60));
+  float relief = dot(normalize(vNormal), lampward);
+  float form = dot(normalize(vForm), lampward);
+  float tone = saturate(.30 + .46 * relief + .34 * form) * mix(.38, 1., smoothstep(.2, .95, cavity));
+  float shade = 1. - smoothstep(.04, .92, tone);
+  vec3 from = vCoat + vec3(0., .62, 0.);
+  float hand = n3(vCoat * 2.3 + 5.) - .5, press = n3(vCoat * 9.) - .5;
+  float ring = length(from * vec3(1., 1., .62)) * uCell + cavity * 1.15 + hand * 1.5;
+  float lane = floor(ring), run = atan(from.x, from.y + .001) * uCell * 1.7 + lane * 2.4;
+  float ink = rule(ring, .05 + .80 * shade * (1. + press * .35));
+  // on the lit side the point is lifted: dashes, then dots, then bare paper
+  float lifted = smoothstep(.34, .12, shade);
+  ink *= 1. - lifted * smoothstep(.12, .30, abs(fract(run * .5) - .5) + (h3(vec3(lane, floor(run * .5), 3.)) - .5) * .35 - .10);
+  ink *= smoothstep(.015, .07, shade);
+  // a second set of lines crosses the first only in real shadow, and a third in the deepest
+  float over = dot(from, vec3(-.62, .70, .30)) * uCell * 1.06 + hand;
+  ink = max(ink, rule(over, .72 * smoothstep(.56, 1., shade)));
+  ink = max(ink, rule(dot(from, vec3(.86, .34, .2)) * uCell * 1.12, .60 * smoothstep(.80, 1., shade)));
+  ink = max(ink, 1. - smoothstep(.15, .15 + fwidth(facing) * 1.6 + .02, facing + press * .10));
+  // then somebody coloured the print by hand, wet, and left the light bare
+  vec3 hue = vColor.rgb / max(.001, max(vColor.r, max(vColor.g, vColor.b)));
+  // the paint soaks in: thin on the light side, twice as thick where the form turns away
+  vec3 paint = pow(hue, vec3(1.7)) * vec3(.84, .56, .37);
+  float wet = uTinted * (.62 + .38 * smoothstep(.05, .7, shade)) * (.82 + .36 * patchy);
+  vec3 wash = vec3(.80, .85, .795) * mix(vec3(1.), paint, min(1., wet)) * (1. - .46 * uTinted * shade);
+  vec3 cut = mix(wash, vec3(.022, .030, .026), ink);
   float front = uFront.x - length(vCoat - vec3(0., -.35, 0.)) + (g1.z - .5) * .7;
   outgoingLight = mix(outgoingLight, cut, smoothstep(-.05, .05, front));
 }
@@ -332,16 +355,23 @@ if (uEngrave > 0.) {
     });
   }
 
-  load(seed: SeedMesh): void {
+  load(seed: SeedData): void {
     if (this.mesh) {
       this.scene.remove(this.mesh);
       this.mesh.geometry.dispose();
       this.mesh.dispose();
     }
     this.reach = seed.reach;
+    this.relief = RELIEF[seed.name];
+    (this.pen.uClear as IUniform).value = CLEAR[seed.name] ?? 0;
     this.material.roughness = seed.roughness;
     this.material.clearcoat = seed.roughness < 0.35 ? 0.55 : seed.roughness < 0.46 ? 0.25 : 0;
-    this.mesh = new InstancedMesh(seed.geometry, this.material, 14);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(seed.position, 4, true));
+    geometry.setAttribute('normal', new BufferAttribute(seed.normal, 4, true));
+    geometry.setAttribute('color', new BufferAttribute(seed.color, 4, true));
+    geometry.setIndex(new BufferAttribute(seed.index, 1));
+    this.mesh = new InstancedMesh(geometry, this.material, 14);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.count = 1;
@@ -353,6 +383,7 @@ if (uEngrave > 0.) {
     this.target.dispose();
     this.target.depthTexture?.dispose();
     this.target = this.makeTarget(w, h);
+    (this.own.uFull as IUniform<Vector2>).value.set(w, h);
     (this.own.uColor as IUniform).value = this.target.texture;
     (this.own.uDepth as IUniform).value = this.target.depthTexture;
   }
@@ -394,7 +425,7 @@ if (uEngrave > 0.) {
     (this.pen.uEngrave as IUniform).value = pose.engrave;
     (this.pen.uFront as IUniform<Vector4>).value.set(
       pose.engrave * 2.6 - 0.35,
-      this.reach * 0.02,
+      this.relief * 0.022,
       0,
       0,
     );
@@ -419,12 +450,20 @@ if (uEngrave > 0.) {
       (1 - pose.engrave) / (1 + pose.lift * 0.7),
     );
     const keep = this.renderer.toneMapping;
+    this.target.viewport.set(0, 0, res.x, res.y);
+    this.target.scissor.set(0, 0, res.x, res.y);
+    this.target.scissorTest = true;
     this.renderer.setRenderTarget(this.target);
     this.renderer.setClearColor(0, 0);
     this.renderer.clear();
     this.renderer.render(this.scene, camera);
     this.renderer.setRenderTarget(null);
     this.renderer.toneMapping = keep;
+  }
+
+  /** Builds the shaders before the first frame that needs them. */
+  async warm(): Promise<void> {
+    await this.renderer.compileAsync(this.scene, this.camera);
   }
 
   dispose(): void {
