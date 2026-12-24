@@ -25,6 +25,15 @@ For ten scenes the sheet is ink, pencil and a little grey green. Colour is held 
 
 The beginning is the same gesture in a small key. The seed comes out of minus eighteen under hoarfrost, several thousand needles of ice rooted in its coat. A hand held still melts them from the middle outwards, the thermometer climbs to plus twenty, the coat shivers and splits, and the root leaves through that split.
 
+## After it is yours
+
+Taking a seed into care changes the sheet, and the change is there after a reload and in the other language.
+
+- The first screen has a tag on a string with the keeper's name and the wax, where the button was. Nobody is asked to take what they already look after.
+- The ink goes further. The sheet catches up with the plant in the bank on the day of adoption, which is day 41, so the days that were a warning in pencil on the first visit are written in ink. The tag leads straight to the last of them.
+- The last drawer is shut, sealed, with the name on its label.
+- The form shows the same closed drawer, a way to give the seed back and a way to choose another one.
+
 ## Where the invitation stands
 
 "Take it into care" appears three times and always says the same: under the first seed, on day 9 where the ink ends, and on the last drawer, where it becomes your name. The scenes between are for looking.
@@ -48,6 +57,10 @@ The beginning is the same gesture in a small key. The seed comes out of minus ei
 
 The same twelve, each framed again: the subject takes the full width above and the words keep the lower third. In scenes 4 and 5 the soil line is at a third of the height, so the words stand in the ground. The catalogue becomes a list with the seed at true scale beside its name.
 
+## Windows that are neither
+
+An upright tablet is staged as a sheet held in two hands: the drawing above, the words below, both larger than on a phone. The camera is told how much of the window the words have taken and puts the soil line, the seed and the flower into what is left. A low window, such as a phone on its side, keeps the computer's composition with shorter words, and the label of the seed gives up its place. The rule for all of them: at any stop the headline is whole, stays for at least 0.6 of a screen, and nothing is drawn under it. A test walks the sheet in steps of a fifth of a screen at six sizes and counts.
+
 ## Models
 
-Twelve seeds (`art/seeds.py`), the open drawer with five packets, the vault wall, the aisle and the wax seal (`art/vault.py`). All are built by script and can be made again from nothing.
+Twelve seeds (`art/seeds.py`), the open drawer with five packets, the aisle and the wax seal (`art/vault.py`), the last wall with a drawer for each species (`art/keep.py`). All are built by script and can be made again from nothing.

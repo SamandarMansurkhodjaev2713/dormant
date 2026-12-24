@@ -81,3 +81,53 @@ Every round was made on screenshots at 1440×900 and 390×844, not from memory o
 - **Direction.** Returned: the plant went to seed and the seeds were already gone when the wall came up. They lie down on the paper now, and the last frame is a real seed, as the first one was.
 - **Product.** Returned: the invitation came and went without a rule. It stands under the first seed, where the ink ends, and on the last drawer.
 - **Performance.** Returned: at rest the first screen of a large display ran at fifteen frames a second. The photograph of the seed is taken at its own size, only where the seed and its shadow are, and laid over the sheet in one step.
+
+## Round 10. Before and after the flower
+
+- **Direction.** Returned: the bud in rain was a pause with nothing in it. Water gathers under it, on its ribs and between its teeth, and falls, and the scene is shorter.
+- **Illustration.** Returned: a brown flower and a half painted petal beside the capsule could not be explained. The small flowers lose their petals while the colour is still running, and the fallen petal is whole.
+- **Product.** Returned: on the last screen the drawer was a picture in the corner and a third of the page under it was empty. The wall fills the screen from top to bottom, the drawer is twice as large, and the form and the way out share one column of paper.
+- **Usability.** Returned: in the menu only the name on a packet could be pressed. The whole visible strip of it can.
+- **Typography.** Returned: body text on a computer was at its limit. It is a step larger everywhere.
+
+## Round 11. An outside eye
+
+Somebody who had not seen the code walked the release at nine window sizes. What came back, and what was done.
+
+- **Layout, tablet.** Returned: at 768 by 1024 the seed lay on the headline, two sheets of words were printed over each other and seeds covered day 189. The page used the computer's layout with the phone's lens. An upright window has its own staging now, and the lens is told how much room the words have taken.
+- **Layout, low window.** Returned: days 6 and 9 never showed their words at 1200 by 550 and 844 by 390, because the ground they wait for was not behind them. The soil line is set below the words of those two scenes. A test counts that every headline stays for at least 0.6 of a screen at six sizes.
+- **Product.** Returned: after the adoption the sheet offered the same seed again and still warned about day 39. The button is a tag with the keeper's name, the ink runs on to day 41 and further, the last drawer is shut and sealed, and all of it survives a reload and a change of language.
+- **Usability.** Returned: the page for a wrong address under `ru/` came without styles and in English. It finds the root of the site by itself and answers in Russian.
+- **Usability.** Returned: an empty name on the last drawer did nothing. The fault is written under the line, the wax splits and the cursor goes back to the field.
+- **Usability.** Returned: after the drawer closed, its headline and its button were still asking. The question leaves with the drawer, and the way to change the label is a small link.
+- **Direction.** Returned: at rest the first screen was a photograph of a seed. Cold air rolls off it, and single needles of its ice flash.
+- **Illustration.** Returned: rain ran through the small print of day 129. The weather keeps off the words, as the pen does.
+- **UX writing.** Returned: "Grandmother J.." with two full stops, and "Nobody yet" on a named drawer after a change of language. Both are gone.
+- **Direction.** Returned: the drawer closed in the dark and the name on it could not be read, and the name was the reason to close it. The lens goes nearer now, one narrow beam comes down through the cold air and stops on the label, and the rime on its holder answers.
+- **Layout, phone.** Returned: on the last screen the headline slid under the header and showed between its labels. The drawer, the question and the way out fit one screen, and the drawer takes what the words leave it.
+- **Layout, phone.** Returned: the English "Contents" was cut by the edge, and the button for sound was a blank strip with a dash. Four labels fit from 320 px up, a test counts it, and the sound is a small horn, crossed out until it is asked for.
+- **Layout, phone.** Returned: the keeper's name on the tag ended in three dots. It is written in full, with the date under it.
+
+## Round 12. A guest in a hurry
+
+Somebody opened the live site cold, spun the wheel at once and pressed everything twice.
+
+- **Product.** Returned: for four seconds the page asked to warm a seed that was not there. The seed is a photograph from the first paint, taken by the same lens and laid where the lens puts it, and the lens takes its place without moving it. The fall from the lens is kept for a seed that has been brought from the bench.
+- **Usability.** Returned: a short press on the seed and on the bud did nothing, because both waited to be held. A tap is enough, there is a button beside the thermometer, and the mercury climbs under its words.
+- **Motion.** Returned: after the seed had woken the page scrolled by itself for almost three seconds. The page moves for 0.85 s, and it is the drawing that takes its time.
+- **Layout.** Returned: on a fast spin the second headline was printed over the first. The old words are gone before the new ones begin.
+- **Frontend.** Returned: after a change of language on the bench six pictures of seeds were looked for in the folder of the other language. Every picture keeps the address it had, and a test walks the pages in both directions.
+- **Frontend.** Returned: the first paint waited for a second file. The style sheet travels inside the page.
+- **Usability.** Returned: a double click on the menu opened it and shut it again. The second half of a double click is not a wish to close.
+- **Accessibility.** Returned: once in many runs the focus left the open drawer. It goes round inside it now, in every browser.
+- **Reliability.** Returned: a computer that wakes up can take the graphics card away, and the sheet stayed blank. Photographs stand in until the card is back, and the visitor stays in the same scene. The same happens when the lens has not come after ten seconds.
+
+## Round 13. The same guest, with a slower computer
+
+- **Usability.** Returned: whoever pressed "Warm the seed" in the first two seconds got no answer, because the lens had not come yet. The press is remembered from the first paint, a red line starts under the words at once, and the seed melts as soon as the lens is there.
+- **Motion.** Returned: on a phone the first headline climbed over the seed as it set off. The words are gone before it moves.
+- **Layout.** Returned: a fault in the form pushed the button down under the finger. It is written where the hint was, and nothing moves.
+- **Usability.** Returned: the square for a gift was 24 px, a finger needs 44. The part that can be pressed is larger than the square that is drawn, and the square is drawn with a pen.
+- **Layout, phone.** Returned: after the drawer had been closed the way back to the sheet was below the fold. The picture of the drawer is lower now, and the button is on the same screen.
+- **Lighting.** Returned: the dark back of the drawer broke into steps like a map. Cold air stands in it, with a little grain, and the shadow is even.
+- **Accessibility.** Returned: with reduced motion in Safari the open menu could stay invisible for a moment, and the focus had nowhere to go. The rule that made everything short had also set everything in motion, visibility too. Only what is named moves now.

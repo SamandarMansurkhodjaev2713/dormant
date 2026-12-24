@@ -24,6 +24,8 @@ export const Kind = {
   Worm: 8,
   /** A dab of paint beside the drawing: the colour is being mixed. */
   Dab: 9,
+  /** Rain water hanging from the bud. */
+  Drop: 10,
 } as const;
 export type Kind = (typeof Kind)[keyof typeof Kind];
 
@@ -187,6 +189,20 @@ export class Sheet {
   }
 
   /** A round of wet paint. `close` says how near it came to the right colour, 0 to 1. */
+  /** A drop hangs at x, y, fills up, lets go and is replaced by the next one. */
+  drop(x: number, y: number, r: number, from: number): void {
+    const phase = this.random();
+    const base = this.vertices.length / FLOATS;
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const)
+      this.vertices.push(x, y, a * r, b * r, 0, a, from, b, 1.4, phase, Kind.Drop);
+    this.indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+  }
+
   dab(x: number, y: number, r: number, close: number, from: number): void {
     const phase = this.random() * 6.28;
     const base = this.vertices.length / FLOATS;

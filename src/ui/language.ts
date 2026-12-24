@@ -1,5 +1,5 @@
 import { write } from '../state/store';
-import { all, calm, one } from './dom';
+import { all, calm, file, one } from './dom';
 
 const cache = new Map<string, Promise<Document>>();
 const fetchPage = (href: string): Promise<Document> => {
@@ -25,6 +25,7 @@ const CARRIED = [
   'data-on',
   'data-off',
   'data-text',
+  'data-kept',
   'data-nobody',
   'data-errors',
   'data-busy',
@@ -32,6 +33,14 @@ const CARRIED = [
   'data-gift',
   'data-yours',
 ];
+
+/** Pictures keep the address they had: a relative one would be looked for in the folder of the other language. */
+function pin(from: ParentNode): void {
+  for (const i of all<HTMLImageElement>('img[src]', from))
+    if (i.getAttribute('src') !== i.src) i.src = i.src.slice();
+  for (const s of all<HTMLSourceElement>('source[srcset]', from))
+    s.srcset = new URL(s.srcset, document.baseURI).href;
+}
 
 /** Both pages come from one template, so the second language is laid over the first node by node. */
 function lay(over: Node, under: Node): void {
@@ -41,8 +50,10 @@ function lay(over: Node, under: Node): void {
   }
   if (!(over instanceof Element) || !(under instanceof Element) || over instanceof SVGElement)
     return;
+  if (over.classList.contains('pose')) return;
   for (const name of CARRIED) {
-    const value = under.getAttribute(name);
+    const raw = under.getAttribute(name);
+    const value = name === 'src' && raw !== null ? new URL(raw, document.baseURI).href : raw;
     if (value !== null && value !== over.getAttribute(name)) over.setAttribute(name, value);
   }
   // facts of the chosen seed and real dates are written again by the page itself
@@ -108,16 +119,16 @@ function peel(): (() => void)[] {
               transform: `perspective(1500px) translate3d(${20 * side}px,60px,0) rotate3d(.6,${-0.8 * side},0,91deg)`,
             },
           ],
-          { duration: 560, delay: i * 26, easing: 'cubic-bezier(.35,0,.6,1)', fill: 'both' },
+          { duration: 540, delay: i * 18, easing: 'cubic-bezier(.35,0,.6,1)', fill: 'both' },
         );
       });
-      setTimeout(() => layer.remove(), 600 + labels.length * 26);
+      setTimeout(() => layer.remove(), 560 + labels.length * 18);
     },
   ];
 }
 
 /** Changes the language in place: the plant, the scroll and the half-filled form stay as they are. */
-export function language(redescribe: () => void): void {
+export function language(redescribe: () => void, peeled: () => void): void {
   const link = one<HTMLAnchorElement>('[data-lang]');
   // a relative icon would be looked for in the other folder after the first change
   const icon = one<HTMLLinkElement>('link[rel=icon]');
@@ -126,15 +137,26 @@ export function language(redescribe: () => void): void {
   link.addEventListener('pointerenter', early);
   link.addEventListener('focus', early);
 
-  const change = async (href: string, push: boolean): Promise<void> => {
+  let asked = '';
+  const change = async (href: string, push: boolean, quiet = false): Promise<void> => {
+    // pressed twice before the first answer: one change is enough, and the last wish wins
+    if (asked === href) return;
+    asked = href;
     const page = await fetchPage(href);
-    const loosen = calm.matches ? [] : peel();
+    if (asked !== href) return;
+    asked = '';
+    pin(document);
+    const loosen = calm.matches || quiet ? [] : peel();
     const { documentElement: html } = document;
     const next = page.documentElement;
     // links are relative, so the address has to change before they do
     if (push) history.pushState({ lang: next.lang }, '', href);
     html.lang = next.lang;
+    // at a wrong address the links are counted from the folder of the language, not from the address
+    const start = document.querySelector('base');
+    const top = file('');
     html.dataset.root = next.dataset.root;
+    if (start) start.href = html.lang === 'ru' ? `${top}ru/` : top;
     document.title = page.title;
     for (const s of [
       'meta[name=description]',
@@ -151,6 +173,7 @@ export function language(redescribe: () => void): void {
     redescribe();
     write('lang', html.lang);
     for (const go of loosen) go();
+    if (!quiet) peeled();
     one('#spoken').textContent =
       html.lang === 'ru' ? 'Страница на русском' : 'The page is in English';
   };
@@ -161,6 +184,11 @@ export function language(redescribe: () => void): void {
     write('lang', link.dataset.lang);
     change(href + location.search, true).catch(() => location.assign(href));
   });
+  const { classList } = document.documentElement;
+  if (classList.contains('turning'))
+    void change(link.href, false, true)
+      .catch(() => undefined)
+      .then(() => classList.remove('turning'));
   history.replaceState({ lang: document.documentElement.lang }, '');
   addEventListener('popstate', (e) => {
     const lang = (e.state as { lang?: string } | null)?.lang;

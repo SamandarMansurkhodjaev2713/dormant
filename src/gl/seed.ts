@@ -10,6 +10,7 @@ import {
   HalfFloatType,
   InstancedMesh,
   LinearSRGBColorSpace,
+  type Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -35,6 +36,7 @@ import {
 import type { SeedName } from '../content/accessions';
 import { FULL, PAPER } from './chunks';
 import { Frost } from './frost';
+import type { Rime } from './needles';
 import { triangle } from './paper';
 import type { SeedData } from './seed-file';
 
@@ -292,11 +294,11 @@ export class SeedView {
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm; varying vec2 vAt; uniform float uCrack; uniform vec3 uAcross, uAlong;',
+          '#include <common>\nvarying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm; varying vec3 vSplit; varying vec2 vAt; uniform float uCrack; uniform vec3 uAcross, uAlong;',
         )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nfloat q = dot(position, uAcross), down = smoothstep(-.35, .8, dot(position, uAlong)); transformed += uAcross * q / (abs(q) + .05) * uCrack * .055 * down; vAt = (instanceMatrix * vec4(position, 1.)).xy; vCoat = position; vCoatN = normal; vForm = normalMatrix * mat3(instanceMatrix) * normalize(position);',
+          '#include <begin_vertex>\nfloat q = dot(position, uAcross), down = smoothstep(-.35, .8, dot(position, uAlong)); transformed += uAcross * q / (abs(q) + .05) * uCrack * .055 * down; vAt = (instanceMatrix * vec4(position, 1.)).xy; vCoat = position; vCoatN = normal; vForm = normalMatrix * mat3(instanceMatrix) * normalize(position); vSplit = normalMatrix * mat3(instanceMatrix) * uAcross;',
         )
         // the file stores the square root of the colour
         .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb;');
@@ -304,7 +306,7 @@ export class SeedView {
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm; varying vec2 vAt;
+varying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm; varying vec3 vSplit; varying vec2 vAt;
 uniform float uRime, uCrack; uniform vec4 uHandAt; uniform vec3 uAcross, uAlong;
 uniform float uEngrave, uCell, uTinted, uClear; uniform vec4 uFront; uniform sampler2D uGrit;
 float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -340,12 +342,27 @@ roughnessFactor = mix(roughnessFactor, .95, dust * .7);
 float rime = 0., wetness = 0.;
 if (uRime > 0.) {
   float cold = smoothstep(uHandAt.z - .55, uHandAt.z + .25, distance(vAt, uHandAt.xy) + (patchy - .5) * .9);
-  float feather = n3(vCoat * 40. + 5.) * .34 + n3(vCoat * 66.) * .56 + n3(vCoat * 5.) * .5;
+  // noise lives on a grid, and a grid that lies straight shows as squares: each size is turned its own way
+  const mat3 TURN = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6);
+  vec3 askew = TURN * vCoat;
+  float feather = n3(askew * 41. + 5.) * .36 + n3(TURN * askew * 79.) * .50 + (g1.x - .5) * .5 + n3(askew * 5.) * .5 + .02;
   rime = uRime * cold * smoothstep(.80, 1.10, feather + (cavity - .72) * .80 + dot(normalize(vNormal), vec3(-.22, .5, .1)) * .30);
   wetness = uRime * (1. - cold) * smoothstep(.0, .5, uHandAt.z);
-  float ice = step(.982, h3(floor(vCoat * 110.)));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .89, .94) + ice * .8, rime * .86);
+  // one crystal in thirty faces the lamp, and it is a point, not a cube
+  vec3 bed = TURN * askew * 118., nest = floor(bed);
+  float ice = step(.966, h3(nest)) * smoothstep(.5, .1, length(bed - nest - .5));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .89, .94) * (.70 + .5 * g1.y) + ice * .9, rime * .86);
   roughnessFactor = mix(mix(roughnessFactor, .9, rime), roughnessFactor * .55, wetness);
+}
+// The coat splits towards the root: a ragged seam. The husk beside it is dry, has let go of the body and curls up
+float seam = 0., lip = 0., off = 0., wide = 0.;
+if (uCrack > 0.) {
+  off = dot(vCoat, uAcross) + (n3(vCoat * 3.4) - .5) * .20 + (n3(vCoat * 9.) - .5) * .11 + (n3(vCoat * 31.) - .5) * .035;
+  float way = dot(vCoat, uAlong);
+  wide = uCrack * .066 * smoothstep(1.05 - uCrack * 1.45, 1.2 - uCrack * 1.45, way) * (.30 + .85 * smoothstep(-.2, .95, way));
+  seam = (1. - smoothstep(wide * .86, wide + .010, abs(off))) * step(.001, wide);
+  lip = smoothstep(wide + .11 + .05 * patchy, wide + .010, abs(off)) * (1. - seam) * smoothstep(.0, .03, wide);
+  roughnessFactor = mix(roughnessFactor, .82, lip);
 }`,
         )
         .replace(
@@ -353,10 +370,14 @@ if (uRime > 0.) {
           `#include <normal_fragment_maps>
 {
   // the relief of single coat cells, too fine for the mesh
-  float bump = (cells * .5 + grain + patchy * 1.4 + rime * .9) * uFront.y;
+  float bump = (cells * .5 + grain + patchy * 1.4 + rime * .4) * uFront.y + lip * lip * .034;
   vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), rx = cross(dy, normal), ry = cross(normal, dx);
   float det = dot(dx, rx);
-  normal = normalize(abs(det) * normal - sign(det) * (dFdx(bump) * rx + dFdy(bump) * ry));
+  vec3 worn = abs(det) * normal - sign(det) * (dFdx(bump) * rx + dFdy(bump) * ry);
+  // seen exactly from the side a point has no slope, and no direction to give back
+  if (dot(worn, worn) > 0.) normal = normalize(worn);
+  // the frost has a grain of its own, finer than a pixel can measure from its neighbour
+  if (rime > 0.) normal = normalize(normal + (viewMatrix * vec4(g1 - .5, 0.)).xyz * rime * 1.1);
 }`,
         )
         .replace(
@@ -369,16 +390,19 @@ outgoingLight += vColor.rgb * pow(1. - facing, 3.) * .5;
 float wrap = saturate(dot(normalize(vNormal), normalize(vec3(-.5, .62, .6))) * .5 + .5);
 vec3 inner = pow(max(vColor.rgb, vec3(1e-4)), vec3(.62, .95, 1.25));
 outgoingLight += inner * uClear * (.34 * wrap * wrap + .62 * pow(1. - facing, 1.6) * (.35 + .65 * wrap)) * (.75 + .5 * patchy);
-// The coat splits towards the root: a ragged seam with a dry lip, and the pale food store under it
-float seam = 0.;
 if (uCrack > 0.) {
-  float off = dot(vCoat, uAcross) + (n3(vCoat * 3.4) - .5) * .20 + (n3(vCoat * 9.) - .5) * .11 + (n3(vCoat * 31.) - .5) * .035;
-  float reachNow = smoothstep(1.05 - uCrack * 1.45, 1.2 - uCrack * 1.45, dot(vCoat, uAlong)), wide = uCrack * .062 * reachNow * (.30 + .85 * smoothstep(-.2, .95, dot(vCoat, uAlong)));
-  seam = (1. - smoothstep(wide * .82, wide + .012, abs(off))) * step(.001, wide);
-  float deep = 1. - smoothstep(0., wide * .8 + .001, abs(off));
-  // the lit wall of the split is seen, the other one is in its own shadow
-  float wall = smoothstep(-wide, wide, off);
-  vec3 inside = mix(vec3(.030, .019, .013), vec3(.62, .50, .33) * (.30 + .60 * wrap) * (.45 + .9 * wall) * (.7 + .6 * grain), smoothstep(.12, .85, deep));
+  // dry husk is thin where it lifts, so the lamp shows through it, and its torn edge is pale and nowhere equally thick
+  float torn = smoothstep(.016 + .020 * grain, .0, abs(off) - wide) * (1. - seam) * step(.004, wide);
+  outgoingLight += lip * lip * vec3(.46, .20, .065) * (.25 + 1.1 * wrap) * (.55 + .9 * cells);
+  outgoingLight = mix(outgoingLight, vec3(.50, .35, .20) * (.25 + .95 * wrap) * (.7 + .6 * cells), torn * .85);
+  // The food store under it is a body of its own: round, damp, made of grains of starch, whiter where the root will leave
+  float t = clamp(off / max(wide, .001), -1., 1.);
+  vec3 body = normalize(normalize(vNormal) * sqrt(1. - t * t * .82) + normalize(vSplit) * t * .9), lampward = normalize(vec3(-.5, .62, .6));
+  float lit = saturate(dot(body, lampward) * .62 + .38), starch = n3(vCoat * 88.) * .6 + n3(vCoat * 37.) * .4;
+  vec3 inside = mix(vec3(.66, .52, .33), vec3(.86, .80, .66), smoothstep(-.1, .9, dot(vCoat, uAlong))) * (.10 + 1.02 * lit * lit) * (.78 + .44 * starch);
+  inside += vec3(1., .97, .9) * .55 * pow(saturate(dot(body, normalize(lampward + normalize(vViewPosition)))), 46.) * (.4 + starch);
+  // the husk on the side of the lamp throws its shadow into the gap
+  inside *= mix(.10, 1., smoothstep(-1., -.35, t)) * mix(.16, 1., smoothstep(1., .72, abs(t)));
   outgoingLight = mix(outgoingLight, inside, seam);
 }
 if (uEngrave > 0.) {
@@ -404,7 +428,8 @@ if (uEngrave > 0.) {
   ink = max(ink, rule(dot(from, vec3(.86, .34, .2)) * uCell * 1.12, .60 * smoothstep(.80, 1., shade)));
   ink = max(ink, 1. - smoothstep(.15, .15 + fwidth(facing) * 1.6 + .02, facing + press * .10));
   // then somebody coloured the print by hand, wet, and left the light bare
-  vec3 hue = vColor.rgb / max(.001, max(vColor.r, max(vColor.g, vColor.b)));
+  // on the very edge of a triangle a colour can come out a hair below nothing, and a power of that is no number
+  vec3 hue = max(vColor.rgb, 0.) / max(.001, max(vColor.r, max(vColor.g, vColor.b)));
   // the paint soaks in: thin on the light side, twice as thick where the form turns away
   vec3 paint = pow(hue, vec3(1.4)) * vec3(.52, .40, .29);
   float wet = uTinted * (.72 + .28 * smoothstep(.05, .7, shade)) * (.82 + .36 * patchy);
@@ -413,6 +438,7 @@ if (uEngrave > 0.) {
   float front = uFront.x - length(vCoat - vec3(0., -.35, 0.)) + (g1.z - .5) * .7;
   outgoingLight = mix(outgoingLight, cut, smoothstep(-.05, .05, front));
 }
+if (any(equal(floatBitsToUint(outgoingLight) & 0x7f800000u, uvec3(0x7f800000u)))) outgoingLight = vec3(.02);
 #include <opaque_fragment>`,
         );
     };
@@ -443,7 +469,7 @@ if (uEngrave > 0.) {
     });
   }
 
-  load(seed: SeedData): void {
+  load(seed: SeedData, rime?: Rime): void {
     if (this.mesh) {
       this.scene.remove(this.mesh);
       this.mesh.geometry.dispose();
@@ -465,7 +491,12 @@ if (uEngrave > 0.) {
     this.mesh.frustumCulled = false;
     this.mesh.count = 1;
     this.scene.add(this.mesh);
-    this.frost.grow(seed, this.samples > 2 ? 3600 : 2000);
+    if (rime) this.frost.grow(rime);
+  }
+
+  /** Ends of a few ice needles on the side that is seen, after the seed has been put in its place. */
+  tips(count: number, placed: Matrix4): Vector3[] {
+    return this.frost.tips(count, placed);
   }
 
   /** Takes the size of the sheet, and keeps no more pixels than a photograph needs. */
@@ -492,7 +523,7 @@ if (uEngrave > 0.) {
     (this.pen.uAlong as IUniform<Vector3>).value.set(0, -1, 0.35).normalize().applyQuaternion(back);
   }
 
-  /** `seeds` are matrices in sheet units, the first `count` of them are drawn. */
+  /** `seeds` lie in sheet units. */
   render(
     pose: SeedPose,
     seeds: readonly Object3D[],
@@ -505,7 +536,11 @@ if (uEngrave > 0.) {
     const share = Math.min(1, (tall * (pose.engrave > 0 ? PLATE : PHOTO)) / sheet.y);
     const res = (this.own.uPart as IUniform<Vector2>).value;
     res.set(Math.round(sheet.x * share), Math.round(sheet.y * share));
-    if (!this.changed(pose, seeds, sheet, lamp)) return;
+    (this.print.uFit as IUniform<Vector2>).value.set(
+      res.x / sheet.x / this.photo.width,
+      res.y / sheet.y / this.photo.height,
+    );
+    if (!this.changed(pose, seeds, res, lamp)) return;
     mesh.count = seeds.length;
     let top = 0;
     seeds.forEach((s, i) => {
@@ -585,10 +620,6 @@ if (uEngrave > 0.) {
     this.photo.scissor.set(X, Y, W, H);
     this.renderer.setRenderTarget(this.photo);
     this.renderer.render(this.darkroom, this.flat);
-    (this.print.uFit as IUniform<Vector2>).value.set(
-      res.x / sheet.x / this.photo.width,
-      res.y / sheet.y / this.photo.height,
-    );
     this.renderer.setRenderTarget(null);
     this.renderer.toneMapping = keep;
   }

@@ -278,5 +278,5 @@ def seed(shot):
     c = camera((0, -9, 0), (0, 0, 0), 116, 900, 900); c.data.dof.use_dof = True; c.data.dof.focus_distance = 9 - .62; c.data.dof.aperture_fstop = .30; s.cycles.max_bounces = 7; shoot(shot)
 
 
-for q in SHOTS:
+for q in SHOTS if __name__ == '__main__' else ():
     k = q.split('-')[0]; (drawer if '-' in q and k.rstrip('01234') in ('inside', 'front', 'packet') else wall if q in ('wall', 'front') else aisle if q == 'aisle' else seal if k == 'seal' else seed)(q)

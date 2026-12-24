@@ -1,10 +1,13 @@
 import type { Accession } from '../content/accessions';
 import type { Drawing } from '../drawing/pen';
+import type { Rime } from './needles';
 import type { SeedData } from './seed-file';
 
 export interface Plant {
   readonly seed: SeedData;
   readonly drawing: Drawing;
+  /** Hoarfrost on the seed. A pressed plant has none. */
+  readonly rime?: Rime;
 }
 export type Order = {
   readonly key: string;

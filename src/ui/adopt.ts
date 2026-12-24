@@ -1,4 +1,5 @@
-import { accession } from '../content/accessions';
+import type { Sound } from '../audio/sound';
+import { type Accession, ACCESSIONS, accession } from '../content/accessions';
 import { care, choose, current, inkedDay, keep, release } from '../state/sheet';
 import { read } from '../state/store';
 import { Cabinet, clear, complain } from './cabinet';
@@ -7,7 +8,7 @@ import { calm, one, put } from './dom';
 type Errors = Record<'seed' | 'name' | 'mail' | 'to' | 'pay', string>;
 
 /** Taking a seed into care. Everything happens in this browser, and the page says so. */
-export function adopt(knock: (open: boolean) => void): () => void {
+export function adopt(sound: Sound): () => void {
   const form = one<HTMLFormElement>('form.adopt');
   const done = one('.done');
   const cabinet = new Cabinet();
@@ -21,6 +22,7 @@ export function adopt(knock: (open: boolean) => void): () => void {
   const chosen = one<HTMLImageElement>('.chosen', form);
   const show = (): void => {
     chosen.src = chosen.src.replace(/seed-\w+/, `seed-${accession(field('seed').value).seed}`);
+    cabinet.near(accession(field('seed').value).seed);
   };
   show();
   field('seed').addEventListener('change', show);
@@ -30,6 +32,12 @@ export function adopt(knock: (open: boolean) => void): () => void {
     () => (one('.for', form).hidden = !field('gift').checked),
   );
 
+  /** The form gives way to what it was for. The same is shown to a keeper who comes back later. */
+  const turn = (kept: boolean): void => {
+    document.documentElement.classList.toggle('kept', kept);
+    form.hidden = kept;
+    done.hidden = !kept;
+  };
   const describe = (): void => {
     if (!finished) return;
     const a = accession(finished.id);
@@ -54,6 +62,7 @@ export function adopt(knock: (open: boolean) => void): () => void {
     if (field('gift').checked && !field('to').value.trim()) wrong.push('to');
     for (const w of wrong) complain(form, w, errors[w]);
     if (wrong[0]) {
+      sound.play('refuse');
       one<HTMLElement>(`#${wrong[0]}`, form).focus();
       return;
     }
@@ -69,6 +78,7 @@ export function adopt(knock: (open: boolean) => void): () => void {
         form.classList.remove('busy');
         if (field('decline').checked) {
           field('decline').checked = false;
+          sound.play('refuse');
           complain(form, 'pay', errors.pay);
           one<HTMLElement>('#pay-error', form).focus();
           return;
@@ -77,27 +87,48 @@ export function adopt(knock: (open: boolean) => void): () => void {
         choose(a);
         keep(a, name);
         describe();
-        form.hidden = true;
-        done.hidden = false;
+        turn(true);
+        // the long form is gone, and what is left of the page starts at its top
+        scrollTo({ top: 0, behavior: 'instant' });
         done.focus({ preventScroll: true });
-        one('.care h1').scrollIntoView({
-          behavior: calm.matches ? 'auto' : 'smooth',
-          block: 'center',
-        });
-        knock(false);
+        cabinet.seal(true);
+        sound.drawer(false);
+        setTimeout(() => sound.play('done'), 620);
         void cabinet.shut(true);
       },
       calm.matches ? 0 : 1100,
     );
   });
-  one('.undo', done).addEventListener('click', () => {
-    if (finished) release(accession(finished.id));
+  /** Opens a drawer for the form again. */
+  const reopen = (a: Accession): void => {
     finished = undefined;
-    form.hidden = false;
-    done.hidden = true;
+    field('seed').value = a.id;
+    show();
+    turn(false);
+    cabinet.seal(false);
+    sound.drawer(true);
     void cabinet.shut(false);
-    field('name').focus();
+    field('name').focus({ preventScroll: true });
+  };
+  one('.undo', done).addEventListener('click', () => {
+    const a = accession(finished?.id);
+    release(a);
+    reopen(a);
   });
+  one('.more', done).addEventListener('click', () => {
+    reopen(ACCESSIONS.find((a) => a.state === 'free' && !care(a)) ?? accession(finished?.id));
+  });
+
+  // who keeps this seed already finds the drawer shut, with the name on it. Otherwise it comes out for them
+  const mine = current();
+  const kept = care(mine);
+  if (kept) {
+    finished = { id: mine.id, name: kept.name, to: '' };
+    describe();
+    turn(true);
+    cabinet.name(kept.name);
+    cabinet.seal(true);
+  } else setTimeout(() => void cabinet.shut(false), calm.matches ? 0 : 420);
   return () => {
     describe();
     show();

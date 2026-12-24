@@ -43,11 +43,18 @@
   box-sizing: border-box;
   margin: 0;
 }
+/* only what is named below moves. By default a shorter duration sets every property of an element in motion, and
+   Safari then kept an open drawer invisible until its next frame */
+*,
+*::before,
+*::after {
+  transition-property: none;
+}
 html {
   background: var(--paper);
   color: var(--ink);
   font:
-    400 18px/1.5 Form,
+    400 19px/1.5 Form,
     'Franklin Gothic',
     Arial,
     sans-serif;
@@ -100,6 +107,16 @@ button {
   opacity: 0;
   pointer-events: none;
 }
+/* the lamp over the sheet, when it is out */
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  height: 100lvh;
+  background: #0b1311;
+  opacity: 0;
+  pointer-events: none;
+}
 .live .sheet {
   opacity: 1;
   transition: opacity 0.5s;
@@ -128,9 +145,6 @@ button {
   box-shadow: 0 1px 2px #14201d66;
   rotate: -0.6deg;
 }
-[data-page]:not([data-page='home']) .top {
-  position: absolute;
-}
 .word {
   font:
     italic 30px/1 Flora,
@@ -153,6 +167,8 @@ main {
 }
 html {
   background: var(--paper) url(/img/paper.webp) 0 0 / 420px;
+  /* a field that takes the focus stops below the header */
+  scroll-padding-top: 84px;
 }
 .act {
   /* its own box: the words reach out of it above and below, and must not drag it along */
@@ -210,7 +226,7 @@ html {
 h1,
 h2 {
   font:
-    400 clamp(40px, 5.4vw, 92px)/1.02 Flora,
+    400 clamp(40px, 5vw, 92px)/1.02 Flora,
     'Times New Roman',
     serif;
   letter-spacing: -0.012em;
@@ -233,12 +249,12 @@ h2 {
   text-wrap: pretty;
 }
 .lead {
-  font-size: 21px;
+  font-size: 23px;
 }
 /* words that stand on the drawing are set a step heavier than words on a bare page */
 .say .lead,
 .told {
-  font-size: 22px;
+  font-size: 24px;
   line-height: 1.46;
   font-weight: 500;
 }
@@ -461,6 +477,144 @@ button.seal {
 .hand:active {
   cursor: grabbing;
 }
+/* the ring goes round the seed, not round the box the hand is caught in */
+.hand:focus-visible {
+  outline: 0;
+}
+.hand:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(92%, 74vh);
+  aspect-ratio: 1.12;
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+}
+/* cold air rolls off the frozen seed, and its ice flashes where the lamp finds it */
+.cold {
+  position: fixed;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+/* From the first paint until the lens is ready the seed is a photograph, taken by the same lens and laid where the
+   lens will put it. It comes into focus once, and the frost is already rolling off it */
+.act-seed {
+  --side: min(93.1svh, 58.2vw);
+  --x: 72.9vw;
+  --y: 44.8svh;
+}
+.pose,
+html:not(.live, .flat) .cold {
+  position: absolute;
+  z-index: 0;
+  left: calc(var(--x) - var(--side) / 2);
+  top: calc(var(--y) - var(--side) / 2);
+  width: var(--side);
+  height: var(--side);
+}
+.pose {
+  pointer-events: none;
+}
+.pose img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: focus 0.9s cubic-bezier(0.2, 0, 0.1, 1) backwards;
+}
+@keyframes focus {
+  from {
+    transform: scale(1.05);
+    filter: blur(7px);
+  }
+}
+.live .pose {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
+}
+.flat .cold,
+.flat .pose,
+.lifted:not(.live) .pose {
+  display: none;
+}
+html:not(.live, .flat) .cold {
+  opacity: 1;
+}
+.cold.on {
+  opacity: 1;
+  transition: opacity 1.4s 0.3s;
+}
+.cold i,
+.breath i {
+  position: absolute;
+  background: url(/img/mist.webp) center / 100% 100%;
+  opacity: 0;
+}
+.cold i {
+  left: -34%;
+  top: 30%;
+  width: 150%;
+  aspect-ratio: 1.81;
+}
+.cold.on i,
+html:not(.live, .flat) .cold i {
+  animation: roll 11s linear infinite;
+}
+.cold i:nth-child(2) {
+  top: 46%;
+  width: 176%;
+  scale: -1 1;
+  animation-duration: 15s;
+  animation-delay: -5s;
+}
+.cold i:nth-child(3) {
+  left: -10%;
+  top: 8%;
+  width: 118%;
+  animation-delay: -7.5s;
+  animation-duration: 13s;
+}
+@keyframes roll {
+  0% {
+    transform: translate(-9%, -12%) scale(0.8);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.62;
+  }
+  100% {
+    transform: translate(12%, 34%) scale(1.22, 0.9);
+    opacity: 0;
+  }
+}
+.cold b {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  background: radial-gradient(closest-side, #fff 14%, #effcffa6 26%, #e2f7ff2e 52%, #e2f7ff00);
+  opacity: 0;
+}
+.cold.on b {
+  animation: glint 5.2s calc(var(--n) * -1.37s) infinite;
+}
+@keyframes glint {
+  0%,
+  86% {
+    transform: scale(calc(var(--s) * 0.4));
+    opacity: 0;
+  }
+  90% {
+    transform: scale(var(--s));
+    opacity: 1;
+  }
+  100% {
+    transform: scale(calc(var(--s) * 0.5));
+    opacity: 0;
+  }
+}
 .hand,
 .bud {
   -webkit-touch-callout: none;
@@ -510,11 +664,12 @@ button.seal {
   margin: 0;
 }
 .hint {
+  text-wrap: balance;
   position: absolute;
   z-index: 2;
   left: 46vw;
   top: calc(100svh - 88px);
-  font-size: 21px;
+  font-size: 23px;
   font-weight: 500;
 }
 .plain {
@@ -552,17 +707,40 @@ button.seal {
 }
 .live .act:not(.on) .say {
   opacity: 0;
-  transition: opacity 0s 0.22s;
+  transition: opacity 0s 0.14s;
 }
 .live .act:not(.on) :is(a, button) {
   pointer-events: none;
 }
-.live :is(.hand, .bud, .tag button) {
+.live :is(.hand, .bud, .warm, .ask, .tag button),
+html:not(.flat) .act-seed :is(.hand, .warm) {
   pointer-events: auto;
 }
-.ask {
+/* the mercury climbs under the words while the seed takes the warmth */
+.warm {
+  position: relative;
+  font-weight: 600;
+}
+.warm::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 5px;
+  height: 4px;
+  background: #a8371f;
+  transform: scaleX(var(--warm, 0));
+  transform-origin: 0 0;
+}
+.warming .warm {
+  text-decoration-thickness: 2px;
+}
+.warming .warm::after {
+  transform: scaleX(max(var(--warm, 0), 0.07));
+}
+.hint:has(.ask) {
   left: auto;
   right: var(--edge);
+}
+.ask {
   font:
     italic 29px/1.25 Flora,
     serif;
@@ -587,10 +765,10 @@ button.seal {
 }
 .live .act:not(.on) .say > * {
   --shown: 0%;
-  transition: --shown 0.2s cubic-bezier(0.4, 0, 1, 1);
+  transition: --shown 0.13s linear;
 }
 .live .act.on .say > * {
-  transition: --shown 0.5s cubic-bezier(0.35, 0, 0.2, 1) 0.12s;
+  transition: --shown 0.5s cubic-bezier(0.35, 0, 0.2, 1) 0.16s;
 }
 .live .act.on .say > :nth-child(2) {
   transition-delay: 0.2s;
@@ -629,13 +807,10 @@ button.seal {
 }
 /* the words stay pinned while the scene before them leaves and the next one comes */
 .live .act .say {
-  margin-block: -42svh;
+  margin-block: -47svh;
 }
 .live .act-seed .say {
   margin-block: 0 -100svh;
-}
-.live .act-again .say {
-  margin-bottom: 0;
 }
 
 /* no WebGL: the same scenes as pictures */
@@ -764,6 +939,99 @@ button.seal {
   transform: none;
   transition-duration: 0.04s;
 }
+/* a strip of paper from the recorder that listens to the vault. The pen draws a flat line until the sound is
+   asked for, then the needle starts to move */
+.ear {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: #e1e8e2 repeating-linear-gradient(90deg, #14201d1c 0 1px, #0000 1px 9px) 0 0 / auto
+    100%;
+  color: var(--ink);
+  box-shadow: 0 1px 2px #14201d66;
+  rotate: 0.5deg;
+  cursor: pointer;
+  transition:
+    transform 0.16s,
+    box-shadow 0.16s;
+}
+/* an ear trumpet for a cold room: crossed out until it is asked for */
+.ear svg {
+  flex: none;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ear .body {
+  fill: var(--ink);
+}
+.ear :is(.wave, .mute) {
+  transition:
+    opacity 0.16s,
+    transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.ear .wave,
+.ear[aria-pressed='true'] .mute {
+  opacity: 0;
+  transform: translateX(-4px);
+}
+.ear[aria-pressed='true'] .wave {
+  opacity: 1;
+  transform: none;
+}
+.ear[aria-pressed='true'] .wave + .wave {
+  transition-delay: 0.08s;
+}
+.ear i {
+  position: relative;
+  overflow: hidden;
+  width: 36px;
+  height: 26px;
+}
+.ear i::before {
+  content: '';
+  position: absolute;
+  inset: 0 -36px 0 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='26' fill='none' stroke='%2314201d' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M0 13h4l2-4 2.5 9 3-15 3.5 20 3-17 2.5 11 2-6 2 3.5 1.5-1.5h10'/%3E%3C/svg%3E")
+    0 0 / 36px 26px;
+  animation: trace 1.5s linear infinite paused;
+  transition: scale 0.4s;
+  scale: 1 0.07;
+}
+.ear[aria-pressed='true'] i::before {
+  animation-play-state: running;
+  scale: 1 1;
+  transition: scale 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes trace {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(-36px);
+  }
+}
+.ear:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 1px #14201d66;
+  transition-duration: 0.04s;
+}
+@media (hover: hover) {
+  .ear:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 8px -2px #14201d66;
+  }
+  .ear:hover:not([aria-pressed='true']) i::before {
+    scale: 1 0.3;
+    animation-play-state: running;
+  }
+}
 /* It is never taken out of the page, only parked above it: the pictures are on the card before the first pull. */
 .drawer {
   position: fixed;
@@ -780,15 +1048,15 @@ button.seal {
   overflow: visible;
   pointer-events: none;
   visibility: hidden;
-  transition: visibility 0s 0.45s;
 }
 .drawer.ready {
   visibility: visible;
 }
+/* a finger moves the drawer, not the page behind it */
 .drawer[open] {
+  touch-action: none;
   pointer-events: auto;
   visibility: visible;
-  transition: none;
 }
 .drawer::backdrop {
   background: #0d1614;
@@ -808,13 +1076,15 @@ button.seal {
   margin-left: calc(var(--wide) / -2);
   container-type: inline-size;
   will-change: transform;
-  transform: translateY(-108%);
+  /* its front edge waits exactly at the top of the window, so it is seen with the first move */
+  transform: translateY(var(--parked, -90%));
   transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0.4);
 }
+/* it is heavy for the first tenth, then it runs: the names can be read and pressed after a quarter of a second */
 .out .box {
   transform: none;
-  transition: transform 0.78s
-    linear(0, 0.03 8%, 0.16 22%, 0.42 40%, 0.74 58%, 0.93 73%, 1 84%, 0.992 90%, 1);
+  transition: transform 0.56s
+    linear(0, 0.05 7%, 0.22 17%, 0.52 30%, 0.8 43%, 0.94 55%, 1 66%, 0.991 76%, 0.998 88%, 1);
 }
 .layer {
   --at: var(--w);
@@ -838,6 +1108,16 @@ button.seal {
   text-decoration: none;
   pointer-events: none;
   transition: transform 0.45s cubic-bezier(0.25, 0, 0.1, 1);
+}
+/* the whole visible strip of a packet can be pressed, not only its name */
+.packet::after {
+  content: '';
+  position: absolute;
+  left: 12cqw;
+  right: 12cqw;
+  top: calc((var(--y) - 2.6) * 1cqw);
+  height: var(--strip, 5.8cqw);
+  pointer-events: auto;
 }
 .packet:is(:hover, :focus-visible) {
   transform: translateY(-2.2cqw) rotate(-0.4deg);
@@ -926,13 +1206,6 @@ li:nth-child(5) .packet {
   width: 28cqw;
   height: 5.4cqw;
 }
-.sound {
-  left: 69cqw;
-  top: 47.4cqw;
-  width: 20cqw;
-  height: 5.4cqw;
-  color: #e3eae4;
-}
 
 .closing {
   position: relative;
@@ -956,15 +1229,12 @@ li:nth-child(5) .packet {
 .sign label,
 .field label {
   display: block;
-  margin-top: 1.6em;
+  margin-top: 0.3em;
+  padding-top: 1.3em;
   font-weight: 600;
 }
-.sign > .seal {
-  align-self: flex-start;
+.sign .seal {
   margin-top: 28px;
-}
-.sign .after {
-  margin-top: 12px;
 }
 input:not([type='checkbox']),
 select {
@@ -983,6 +1253,7 @@ select {
     serif;
 }
 select {
+  cursor: pointer;
   font:
     400 19px/1.2 Form,
     sans-serif;
@@ -999,7 +1270,7 @@ select:focus-visible {
 }
 .small {
   margin-top: 6px;
-  font-size: 17px;
+  font-size: 18px;
   color: var(--lead);
 }
 .shut-line {
@@ -1010,62 +1281,163 @@ select:focus-visible {
     serif;
 }
 
+/* the drawer: a photograph of the vault in layers, see src/ui/cabinet.ts */
 .cabinet {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #1d2625;
+  background: #10181a;
+  container-type: size;
+  /* how wide the wall is, where it hangs, how near the lens comes to a name, and where the name is then */
+  --ww: max(125vw, 178vh);
+  --hang: 52cqh;
+  --near: 1.36;
+  --aim: 46cqh;
 }
 .wall {
   position: absolute;
-  left: 70%;
-  top: 50%;
-  width: max(112vw, 188vh);
+  left: 50%;
+  top: var(--hang);
+  width: var(--ww);
   aspect-ratio: 1.6;
-  translate: -50% -50%;
+  translate: -50% -56%;
+  transform-origin: 50% var(--label);
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.1, 1);
   container-type: inline-size;
-  background: url(/img/wall.webp) center / 100%;
+  background: center / 100%;
 }
-.wall u {
-  position: absolute;
-  inset: 36% 33% 30%;
-  background: radial-gradient(closest-side, #050808 35%, #05080800);
-  transition:
-    opacity 0.6s,
-    transform 0.6s;
-}
+.cast,
+.tray,
 .front {
   position: absolute;
   inset: 0;
-  transform: scale(1.3);
-  transition: transform 0.72s cubic-bezier(0.3, 0, 0.2, 1);
+  background: center / 100% 100%;
 }
+.tray,
+.front {
+  transform-origin: 50% var(--horizon);
+}
+.lit .wall {
+  transform: translateY(calc(var(--aim) - var(--hang) + 0.11875 * var(--ww))) scale(var(--near));
+  transition: transform 1.7s 0.42s cubic-bezier(0.45, 0, 0.1, 1);
+}
+/* the room goes darker, and what light there is comes down one narrow beam and stops on the label */
+.front .lamp,
+.night {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.night {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(27cqw 17cqw at 50% var(--label), #0000 38%, #04090b99 78%, #04090bd1);
+}
+.night::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  --from: calc(50% - 30cqw) calc(var(--label) - 34cqw);
+  background: conic-gradient(
+    from 132.8deg at var(--from),
+    #0000,
+    #e6f4ff52 5.8deg,
+    #0000 11.6deg 360deg
+  );
+  mask: radial-gradient(circle at var(--from), #0003 4cqw, #000 26cqw 41cqw, #0000 50cqw);
+}
+.lit .front .lamp {
+  opacity: 1;
+  transition: opacity 0.7s 1.05s cubic-bezier(0.5, 0, 0.9, 0.5);
+}
+.lit .night {
+  opacity: 1;
+  transition: opacity 0.9s 0.85s;
+}
+/* rime on the holder answers the beam, one needle after another */
+.night u {
+  position: absolute;
+  left: calc(50% + var(--dx) * 1cqw);
+  top: calc(var(--label) + var(--dy) * 1cqw);
+  width: 1.5cqw;
+  aspect-ratio: 1;
+  margin: -0.75cqw;
+  background: radial-gradient(closest-side, #fff 12%, #f2fbffb3 24%, #e6f6ff33 52%, #e6f6ff00);
+  opacity: 0;
+}
+.lit .night u {
+  animation: glint 3.7s calc(1.7s + var(--n) * 0.61s) infinite;
+}
+.night u:nth-child(1) {
+  --dx: -5.9;
+  --dy: -2.2;
+  --n: 0;
+  --s: 1.2;
+}
+.night u:nth-child(2) {
+  --dx: 3.4;
+  --dy: -2.5;
+  --n: 3;
+  --s: 0.8;
+}
+.night u:nth-child(3) {
+  --dx: 5.8;
+  --dy: 0.4;
+  --n: 1;
+  --s: 1;
+}
+.night u:nth-child(4) {
+  --dx: -2.1;
+  --dy: 2.3;
+  --n: 4;
+  --s: 0.9;
+}
+.night u:nth-child(5) {
+  --dx: -6.2;
+  --dy: 1.4;
+  --n: 2;
+  --s: 0.7;
+}
+.tray em,
 .front em {
   position: absolute;
-  background: url(/img/front.webp) center / 100% 100%;
+  background: center / 100% 100%;
+}
+/* what is behind the front of the wall is seen only through the opening */
+.slot {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(var(--slot-top) 0 0);
+}
+.slot u {
+  position: absolute;
+  left: calc(50% - var(--slot-side));
+  right: calc(50% - var(--slot-side));
+  top: var(--slot-top);
+  height: calc(var(--slot-low) - var(--slot-top));
+  background: linear-gradient(#070c0d 40%, #070c0dcc 70%, #070c0d00);
 }
 .front i {
   position: absolute;
-  left: 53%;
-  top: 40.6%;
-  width: 5.4%;
+  left: calc(50% + var(--card-side) + 1.1cqw);
+  top: calc(var(--card-low) - 1.5cqw);
+  width: 4.2cqw;
   aspect-ratio: 1;
   background: url(/img/seal.webp) center / 100%;
   opacity: 0;
   transform: scale(1.7);
 }
-.care .closed .front i {
+.waxed.closed .front i {
   opacity: 1;
   transform: none;
   transition:
-    opacity 0.1s 0.95s,
-    transform 0.22s 0.95s cubic-bezier(0.5, 0, 0.9, 0.4);
+    opacity 0.1s 1.1s,
+    transform 0.22s 1.1s cubic-bezier(0.5, 0, 0.9, 0.4);
 }
 .wall s {
   position: absolute;
-  left: calc(50% + (var(--x) * 29.1 - 4.7) * 1cqw);
-  top: calc((31.25 - var(--y) * 15 - 4.2) * 1cqw);
-  width: 9.4cqw;
+  left: calc(50% + var(--x) * var(--step-x) - var(--label-side));
+  top: calc(var(--label) - var(--y) * var(--step-y) - 2cqw);
+  width: calc(var(--label-side) * 2);
   height: 4cqw;
   display: grid;
   place-items: center;
@@ -1073,10 +1445,12 @@ select:focus-visible {
   color: #26302d;
   text-decoration: none;
   font:
-    italic 1.25cqw/1 Flora,
+    italic 1.7cqw/1 Flora,
     serif;
   white-space: nowrap;
   rotate: calc(var(--r) * 0.35deg);
+  /* the wall stands a little behind the plane the lens is set to */
+  filter: blur(0.045cqw);
 }
 .wall s::after,
 .wall del::before {
@@ -1088,55 +1462,38 @@ select:focus-visible {
 }
 .wall .hand1 {
   font:
-    400 1cqw/1 Flora,
+    400 1.35cqw/1 Flora,
     serif;
   letter-spacing: 0.02em;
 }
 .wall .hand2 {
-  font-size: 1.45cqw;
+  font-size: 1.95cqw;
   color: #46524e;
 }
 .front b {
   position: absolute;
-  left: 45.3%;
-  top: 43.2%;
-  width: 9.4%;
-  height: 6.4%;
+  left: calc(50% - var(--card-side));
+  right: calc(50% - var(--card-side));
+  top: var(--card-top);
+  height: calc(var(--card-low) - var(--card-top));
   display: grid;
   place-items: center;
   overflow: hidden;
   color: #2b3532;
   font:
-    italic 400 1.32cqw/1 Flora,
+    italic 400 min(2.7cqw, 12.6cqw / var(--wide, 5)) / 1 Flora,
     serif;
   white-space: nowrap;
 }
 .named .front b {
-  color: #0e1714;
-  font-size: 1.5cqw;
-}
-.closed .front {
-  transform: none;
-  transition: transform 0.8s
-    linear(
-      0,
-      0.02 10%,
-      0.13 25%,
-      0.38 42%,
-      0.78 58%,
-      1 65%,
-      0.965 71%,
-      0.99 78%,
-      1 84%,
-      0.997 90%,
-      1
-    );
-}
-.closed .wall u {
-  opacity: 0;
-  transform: scale(0.9);
+  color: #0a1210;
+  font-size: min(3.9cqw, 12.8cqw / var(--wide, 5));
 }
 
+.page,
+.care {
+  overflow-x: clip;
+}
 .page {
   position: relative;
   padding: clamp(120px, 19vh, 210px) var(--edge) 110px;
@@ -1245,10 +1602,7 @@ select:focus-visible {
   height: 100vh;
   height: 100svh;
   margin-left: 5vw;
-}
-.care .wall {
-  left: 50%;
-  width: max(88vw, 176vh);
+  --ww: max(88vw, 176vh);
 }
 .care form p {
   margin-top: 1.2em;
@@ -1265,10 +1619,16 @@ select:focus-visible {
   cursor: pointer;
 }
 .error {
+  margin-top: 6px;
+  font-size: 18px;
   color: var(--ink);
   font-weight: 600;
 }
 .error:empty {
+  display: none;
+}
+/* the fault is written where the hint was, so nothing on the page moves under the hand */
+.small:has(+ .error:not(:empty)) {
   display: none;
 }
 .error:not(:empty)::before {
@@ -1289,10 +1649,35 @@ select:focus-visible {
   margin-top: 14px;
   cursor: pointer;
 }
+/* a square drawn with a pen, and a tick made by hand. The part that can be pressed is larger than the square */
 .check input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 -10px 0 -10px;
+  cursor: pointer;
+}
+.check input::before {
+  content: '';
   width: 24px;
   height: 24px;
-  accent-color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: 2px 3px 2px 4px;
+  background: no-repeat center / 0 100%;
+}
+.check input:checked::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314201d' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M4.6 12.8c2 1.4 3.6 3.4 4.8 6C11.6 12.700 15 8 20.500 4.200'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+}
+.check input:focus-visible {
+  outline: 0;
+}
+.check input:focus-visible::before {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
 }
 .chosen {
   float: right;
@@ -1579,8 +1964,8 @@ select:focus-visible {
   justify-content: space-between;
   align-items: flex-end;
   gap: 16px 56px;
-  font-size: 17px;
-  background: var(--paper);
+  font-size: 18px;
+  background: var(--paper) url(/img/paper.webp) 0 0 / 420px;
 }
 .foot nav {
   display: flex;
@@ -1598,6 +1983,11 @@ select:focus-visible {
 }
 .foot p {
   max-width: 38rem;
+}
+.foot p a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .empty {
   position: relative;
@@ -1633,15 +2023,19 @@ select:focus-visible {
   margin-top: 26px;
 }
 .lost {
+  overflow-x: clip;
   min-height: 100svh;
   display: grid;
   align-content: center;
   justify-items: start;
 }
 
-@media (max-width: 760px) {
-  html {
-    font-size: 17px;
+/* a window taller than wide: a phone, or a tablet held upright. The picture is above, the words below it */
+@media (max-aspect-ratio: 1/1) {
+  .act-seed {
+    --side: calc(min(61.4lvh, 125.6vw) / var(--back, 1));
+    --x: 50vw;
+    --y: calc((50lvh - min(21.4lvh, 43.6vw)) / var(--back, 1));
   }
   .say {
     display: flex;
@@ -1651,21 +2045,18 @@ select:focus-visible {
     padding: 84px var(--edge) calc(28px + env(safe-area-inset-bottom));
   }
   h1 {
-    font-size: clamp(34px, 10.4vw, 46px);
+    font-size: clamp(34px, 5.2vw + 20px, 68px);
   }
   h2 {
-    font-size: clamp(31px, 9vw, 42px);
+    font-size: clamp(31px, 4.6vw + 17px, 60px);
   }
   .say .lead,
   .told {
-    font-size: 18px;
+    font-size: clamp(18px, 1vw + 14px, 23px);
     line-height: 1.45;
   }
   .when {
     font-size: 24px;
-  }
-  .lead {
-    font-size: 17px;
   }
   .hand {
     inset: 70px 0 auto;
@@ -1674,16 +2065,6 @@ select:focus-visible {
   }
   .tag {
     display: none;
-  }
-  .top {
-    transition: translate 0.4s cubic-bezier(0.3, 0, 0.1, 1);
-  }
-  .top .word {
-    padding: 0 10px;
-    margin-left: -10px;
-  }
-  .parked .top {
-    translate: 0 -110%;
   }
   .say > .hint {
     position: static;
@@ -1694,7 +2075,10 @@ select:focus-visible {
   .heat {
     font-size: 30px;
   }
-  .say > .ask {
+  .hint:has(.ask) {
+    order: 0;
+  }
+  .ask {
     margin-bottom: 4px;
     font-size: 24px;
   }
@@ -1703,8 +2087,6 @@ select:focus-visible {
     width: 100%;
     height: 56svh;
   }
-}
-@media (max-width: 760px) {
   .act-stem,
   .act-today {
     background: var(--soil);
@@ -1721,38 +2103,21 @@ select:focus-visible {
     align-self: flex-start;
   }
   .act .day .figure {
-    height: 80px;
+    height: clamp(80px, 17vw, 150px);
   }
   .act-wait .day .figure {
-    height: 92px;
+    height: clamp(92px, 19vw, 170px);
   }
   .act-flower .day .figure,
   .act-bud .day .figure {
-    height: 72px;
+    height: clamp(72px, 14vw, 120px);
   }
   .act-today .when {
     font-size: 34px;
   }
-
-  .pull {
-    order: 0;
-    margin-right: 0;
-  }
-  .top {
-    gap: 12px;
-  }
-  .top .lang {
-    padding: 0 8px;
-  }
-  .pull span {
-    min-width: 84px;
-    padding: 0 10px;
-  }
-  .word {
-    order: 0;
-  }
   .box {
     --wide: min(106vw, 84vh);
+    --parked: -80.5%;
     top: calc(var(--wide) * -0.13);
     aspect-ratio: 0.6;
   }
@@ -1760,6 +2125,7 @@ select:focus-visible {
     --at: var(--t);
   }
   .packet {
+    --strip: 13.6cqw;
     --y: 48.6;
     --x: 15;
     --s: 77;
@@ -1797,9 +2163,6 @@ select:focus-visible {
   .shut .far {
     display: none;
   }
-  .closing {
-    background: var(--paper);
-  }
   .shut {
     left: 33cqw;
     top: 121cqw;
@@ -1807,13 +2170,15 @@ select:focus-visible {
     height: 13cqw;
     font-size: 4.8cqw;
   }
-  .sound {
-    left: 70cqw;
-    top: 121cqw;
-    width: 24cqw;
-    height: 13cqw;
-    font-size: 14px;
-    line-height: 1.2;
+  .flat .act {
+    background-size: auto 50svh;
+    background-position: 72% 0;
+    background-repeat: no-repeat;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .closing {
+    background: var(--paper);
   }
   .closing {
     flex-direction: column;
@@ -1823,22 +2188,103 @@ select:focus-visible {
     position: relative;
     inset: auto;
     left: 0;
-    height: 46svh;
+    height: var(--h);
+    /* the open drawer reaches from under the header to the lower edge, whatever the height */
+    --h: 46svh;
+    --ww: max(100vw, min(210vw, var(--h) * 2.35));
+    --hang: 60cqh;
+    --near: 1.7;
+    --aim: 58cqh;
   }
-  .closing .wall,
-  .care .wall {
-    left: 50%;
-    width: 265vw;
+  /* the drawer, its question and the way out are one screen: the drawer takes what the words leave it */
+  .closing {
+    min-height: 0;
   }
-  .wall s {
-    font-size: 1.37cqw !important;
-  }
-  .front b {
-    font-size: 1.6cqw !important;
+  .closing .cabinet {
+    flex: none;
+    --h: max(40svh, 100svh - 504px);
   }
   .sign {
     width: 100%;
-    padding: 32px var(--edge) 48px;
+    padding: 26px var(--edge) 16px;
+  }
+  .sign label {
+    margin-top: 14px;
+  }
+  .sign .seal {
+    margin-top: 14px;
+  }
+  .foot {
+    gap: 6px 40px;
+    padding-top: 10px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .care {
+    flex-direction: column;
+    padding-left: 0;
+  }
+  .care .words {
+    width: auto;
+    padding: 96px var(--edge) 0;
+  }
+  .care .cabinet {
+    position: relative;
+    flex: none;
+    margin: 40px 0 0;
+  }
+  .chosen {
+    width: 128px;
+    margin: 14px -14px -80px 0;
+  }
+  .chosen + .field {
+    max-width: calc(100% - 112px);
+  }
+}
+/* a narrow window, whatever its height */
+@media (max-width: 760px) {
+  html {
+    font-size: 17px;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .top {
+    transition: translate 0.4s cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  /* four labels in one row on any phone, in both languages */
+  .top .word {
+    padding: 0 2.5vw;
+    margin-left: -2.5vw;
+    font-size: clamp(20px, 7.1vw - 1.7px, 26px);
+  }
+  .pull {
+    order: 0;
+    margin-right: 0;
+  }
+  .top {
+    gap: clamp(4px, 5vw - 12px, 8px);
+  }
+  .top .lang {
+    padding: 0 1.7vw;
+    font-size: clamp(14px, 4.3vw + 0.3px, 17px);
+  }
+  .ear {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    background-size: auto 100%;
+  }
+  .ear :is(.far, i) {
+    display: none;
+  }
+  .pull span {
+    min-width: 0;
+    padding: 0 2.3vw;
+    font-size: clamp(17px, 4.3vw + 3.2px, 20px);
+  }
+  .word {
+    order: 0;
   }
   .page {
     padding-top: 110px;
@@ -1879,20 +2325,6 @@ select:focus-visible {
   }
   .aisle figure::after {
     background: linear-gradient(0deg, #10191a 0 14%, #10191ad9 24%, #10191a00 46%);
-  }
-  .care {
-    flex-direction: column;
-    padding-left: 0;
-  }
-  .care .words {
-    width: auto;
-    padding: 96px var(--edge) 0;
-  }
-  .care .cabinet {
-    position: relative;
-    flex: none;
-    height: 46svh;
-    margin: 40px 0 0;
   }
   .facts li {
     display: block;
@@ -1943,34 +2375,363 @@ select:focus-visible {
   .pressed [data-f='place'] {
     display: none;
   }
-  .chosen {
-    width: 128px;
-    margin: 14px -14px -80px 0;
-  }
-  .chosen + .field {
-    max-width: calc(100% - 112px);
-  }
   .facts img,
   .facts li:nth-child(3) img {
     display: block;
     margin: -4vw -16vw -8vw auto;
     width: 88vw;
   }
-  .flat .act {
-    background-size: auto 50svh;
-    background-position: 72% 0;
-    background-repeat: no-repeat;
-  }
   .foot nav {
     display: grid;
+    grid-template-columns: auto auto;
+  }
+  .foot nav a {
+    font-size: 23px;
+  }
+  .foot p {
+    font-size: 15px;
+    line-height: 1.4;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01s !important;
     transition-delay: 0s !important;
+  }
+}
+
+/* the last screen is the drawer. The sheet we have walked along ends here: its edge lies over the steel */
+.sign {
+  background: var(--paper) url(/img/paper.webp) 0 0 / 420px;
+}
+.sign::after {
+  content: '';
+  position: absolute;
+  inset: 0 -90px 0 auto;
+  width: 90px;
+  background:
+    linear-gradient(90deg, #f2f7f2, #aab8b0 2px, #0000 3px),
+    linear-gradient(90deg, #04090acc, #04090a73 14px, #04090a26 44px, #0000);
+  pointer-events: none;
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .sign::after {
+    inset: -60px 0 auto;
+    width: auto;
+    height: 60px;
+    background:
+      linear-gradient(0deg, #f2f7f2, #aab8b0 2px, #0000 3px),
+      linear-gradient(0deg, #04090acc, #04090a73 10px, #04090a26 30px, #0000);
+  }
+}
+@media (min-width: 761px) and (min-aspect-ratio: 1/1) {
+  .closing .wall {
+    left: calc(50% + min(22vw, 320px));
+  }
+  .closing .sign {
+    justify-content: flex-start;
+    padding: clamp(92px, 37svh - 130px, 320px) var(--edge) 270px;
+  }
+  body:has(.closing) {
+    position: relative;
+  }
+  main:has(.closing) ~ .foot {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: min(44vw, 640px);
+    gap: 14px;
+    padding-top: 0;
+    background: none;
+  }
+}
+
+/* an upright tablet has room for the label of the seed, beside the words */
+@media (max-aspect-ratio: 1/1) and (min-width: 761px) {
+  .tag {
+    display: block;
+    top: calc(100svh - 196px);
+  }
+  .act-seed .say > .lead {
+    max-width: min(24rem, 56vw);
+  }
+  .say {
+    padding-bottom: calc(44px + env(safe-area-inset-bottom));
+  }
+}
+
+/* a low window: a laptop with half the screen taken, or a phone on its side. Nothing hangs from the middle line,
+   the words are set closer and keep to their half */
+@media (min-aspect-ratio: 1/1) and (max-height: 620px) {
+  .say {
+    grid-template-rows: repeat(5, auto) 1fr;
+    padding-top: 78px;
+    padding-bottom: 10px;
+  }
+  .act-seed .say {
+    padding-top: max(78px, 17svh);
+  }
+  .say > * {
+    max-width: min(25rem, 45vw);
+  }
+  h1 {
+    font-size: clamp(31px, 8.2svh, 50px);
+  }
+  h2 {
+    font-size: clamp(28px, 7.4svh, 44px);
+  }
+  .act .day {
+    margin-bottom: 6px !important;
+    font-size: clamp(22px, 5.4svh, 32px);
+  }
+  .act .day .figure {
+    height: clamp(50px, 14svh, 84px);
+  }
+  .say p {
+    margin-top: 0.6em;
+  }
+  .say .lead,
+  .told {
+    font-size: clamp(17px, 3.6svh, 20px);
+    line-height: 1.36;
+  }
+  .when {
+    font-size: clamp(20px, 4.4svh, 25px);
+  }
+  .act-today .when {
+    margin-bottom: 6px;
+    font-size: clamp(22px, 6svh, 32px);
+  }
+  .say .seal {
+    min-height: 52px;
+  }
+  .say .seal i {
+    width: 76px;
+    height: 76px;
+  }
+  .hint {
+    left: 45vw;
+    top: calc(100svh - 50px);
+    font-size: clamp(17px, 3.6svh, 20px);
+  }
+  .heat {
+    font-size: clamp(24px, 6svh, 34px);
+  }
+  .tag {
+    top: calc(100svh - 124px);
+    font-size: 17px;
+    line-height: 1.35;
+  }
+  .tag p:nth-child(3) {
+    display: none;
+  }
+  .closing .sign {
+    padding-top: 78px;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .tag {
+    display: none;
+  }
+}
+
+/* A drawer with a keeper. Nobody is offered the seed they already look after: the button gives way to a tag
+   with their name and the wax, and every place that asked for a name now shows it */
+.tied,
+.keeps {
+  display: none;
+}
+.kept :is(.act-seed, .act-today) .go,
+.kept .sign > :not(.keeps),
+.kept .care .words > :is(h1, .lead) {
+  display: none;
+}
+.kept form.adopt {
+  display: none;
+}
+.kept :is(.tied, .keeps, .done[hidden]) {
+  display: block;
+}
+.say > .tied {
+  grid-row: 5;
+  margin-top: 26px;
+  max-width: none;
+  filter: drop-shadow(0 2px 3px #14201d59);
+  rotate: -1.4deg;
+}
+.tied a {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  gap: 0 14px;
+  padding: 12px 108px 12px 58px;
+  background: #e4ebe2 url(/img/paper.webp) 0 0 / 420px;
+  color: var(--ink);
+  clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+  text-decoration: none;
+  font-size: 18px;
+}
+/* a hole for the string, with its paper ring */
+.tied a::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  border: 6px solid #b9a98a;
+  border-radius: 50%;
+  background: #6f7a75;
+}
+.tied .owner {
+  overflow: hidden;
+  max-width: 11em;
+  font:
+    italic 400 34px/1.15 Flora,
+    serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tied .since {
+  color: var(--lead);
+}
+.tied .grown {
+  font-style: normal;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+  text-decoration-thickness: 1.5px;
+}
+.tied i {
+  position: absolute;
+  right: 14px;
+  top: calc(50% - 40px);
+  width: 80px;
+  height: 80px;
+  background: url(/img/seal.webp) center / 100%;
+  rotate: 9deg;
+}
+.tied a:focus-visible {
+  outline-offset: -5px;
+}
+@media (hover: hover) {
+  .tied a:hover .grown {
+    text-decoration-thickness: 3px;
+  }
+  .tied a {
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0.1, 1);
+    transform-origin: 30px 50%;
+  }
+  /* it hangs on its string */
+  .tied a:hover {
+    transform: rotate(2.6deg);
+  }
+}
+.tied a:active {
+  transform: rotate(0.4deg) scale(0.985);
+  transition-duration: 0.04s;
+}
+.done h2 {
+  font-size: clamp(40px, 5.4vw, 92px);
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 30px;
+}
+.rests:focus {
+  outline: 0;
+}
+/* cold air falls over the edge of the open drawer */
+.breath {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.cabinet.out .breath {
+  opacity: 1;
+  transition: opacity 1.6s 0.5s;
+}
+.breath i {
+  left: 8%;
+  top: 34%;
+  width: 78%;
+  aspect-ratio: 1.81;
+}
+.breath i:nth-child(2) {
+  left: 24%;
+  top: 28%;
+  width: 92%;
+  scale: -1 1;
+}
+.cabinet.out .breath i {
+  animation: roll 14s linear infinite;
+}
+.cabinet.out .breath i:nth-child(2) {
+  animation-duration: 19s;
+  animation-delay: -8s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cold,
+  .breath,
+  .night u {
+    display: none;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  /* what was done is shown first: the drawer with the name, then the words about it */
+  .kept .care {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+  .kept .care .cabinet {
+    margin-top: 0;
+    --h: 54svh;
+  }
+  .kept .care .words {
+    padding-top: 32px;
+  }
+}
+@media (max-width: 760px) {
+  /* and the way on is on the same screen */
+  .kept .care .cabinet {
+    --h: 41svh;
+  }
+  .say > .tied {
+    margin-top: 16px;
+  }
+  .tied a {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 9px;
+    min-width: min(18.5rem, 88vw);
+    padding: 10px 84px 10px 54px;
+    font-size: 16px;
+  }
+  .tied :is(.since, .grown) {
+    flex-basis: 100%;
+  }
+  .tied a::before {
+    left: 13px;
+  }
+  .tied .owner {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 27px;
+  }
+  .tied i {
+    right: 8px;
+    top: calc(50% - 35px);
+    width: 70px;
+    height: 70px;
   }
 }
 
@@ -1982,7 +2743,10 @@ select:focus-visible {
 }
 
 /* short and narrow phones: the same scene with less air, never smaller than it can be read */
-@media (max-width: 760px) and (max-height: 760px) {
+@media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+  .tied .since {
+    display: none;
+  }
   .say {
     padding-bottom: 20px;
   }
@@ -2012,15 +2776,90 @@ select:focus-visible {
     font-size: 17px;
   }
 }
-@media (max-width: 379px) {
-  .word {
-    font-size: 24px;
+
+/* From page to page: a new sheet is laid over the old one. On the way back it is lifted off again, because the
+   first sheet lies at the bottom of the pile */
+.twin {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+.twinned .chosen {
+  view-transition-name: seed;
+}
+/* a wrong address under ru/ arrives in English: the sheet stays blank until its own words are on it */
+.turning body {
+  visibility: hidden;
+}
+html:not(:has(.drawer[open])) .top {
+  view-transition-name: top;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
   }
-  .top {
-    gap: 8px;
+}
+::view-transition {
+  background: #0b1311;
+}
+::view-transition-image-pair(root) {
+  isolation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  animation: under 0.58s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+::view-transition-new(root) {
+  box-shadow: 0 0 60px #0a1210;
+  animation: laid 0.58s cubic-bezier(0.24, 0.78, 0.26, 1) both;
+}
+.lift::view-transition-old(root) {
+  z-index: 1;
+  box-shadow: 0 0 60px #0a1210;
+  animation: laid 0.5s cubic-bezier(0.6, 0, 0.8, 0.4) reverse both;
+}
+.lift::view-transition-new(root) {
+  animation: under 0.5s cubic-bezier(0.6, 0, 0.4, 1) reverse both;
+}
+::view-transition-group(top) {
+  z-index: 2;
+}
+::view-transition-new(top):only-child {
+  animation: laid 0.58s cubic-bezier(0.24, 0.78, 0.26, 1) both;
+}
+.lift::view-transition-new(top):only-child {
+  animation: none;
+}
+/* the seed that was looked at crosses from one sheet to the other above both */
+::view-transition-group(seed) {
+  z-index: 3;
+  animation-duration: 0.58s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.12, 1);
+}
+::view-transition-old(seed):only-child {
+  animation: lifted 0.5s cubic-bezier(0.5, 0, 0.8, 0.5) both;
+}
+@keyframes laid {
+  from {
+    transform: translate3d(103%, 0, 0);
   }
-  .pull span {
-    min-width: 72px;
-    font-size: 19px;
+}
+@keyframes under {
+  to {
+    transform: translate3d(-16%, 0, 0);
+    opacity: 0.5;
+  }
+}
+@keyframes lifted {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
   }
 }

@@ -24,10 +24,33 @@ const pages = (): Plugin => ({
   },
 });
 
+/** The style sheet travels inside the page: one road less before the first paint. */
+const inlined = (): Plugin => ({
+  name: 'dormant-styles',
+  enforce: 'post',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle, path }) {
+      return html.replace(
+        /<link rel="stylesheet"[^>]*href="[^"]*?([^/"]+\.css)">/,
+        (link, name) => {
+          const sheet = Object.values(bundle ?? {}).find((f) => f.fileName.endsWith(String(name)));
+          if (sheet?.type !== 'asset') return String(link);
+          const css = String(sheet.source).replaceAll(
+            'url(../',
+            `url(${path.includes('/ru/') ? '../' : './'}`,
+          );
+          return `<style>${css}</style>`;
+        },
+      );
+    },
+  },
+});
+
 export default defineConfig({
   base: './',
   appType: 'mpa',
-  plugins: [pages()],
+  plugins: [pages(), inlined()],
   server: { port: 5108, strictPort: true },
   preview: { port: 5208, strictPort: true },
   build: {

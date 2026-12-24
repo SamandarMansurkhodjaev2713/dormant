@@ -10,13 +10,14 @@ Dormant is invented. The species are real. The numbers, places and keepers are e
 
 ## What to try
 
-- Hold the frozen seed and do not move. It warms from minus eighteen to plus twenty, the coat splits, and the sheet follows the root down.
+- Hold the frozen seed, tap it, or press "Warm the seed". It warms from minus eighteen to plus twenty, the coat splits, and the sheet follows the root down.
 - Scroll slowly from day 1 to day 189. The camera never cuts.
 - On day 159 keep your hand on the bud. Five petals unroll one after another, and the only strong colour of the whole story takes the sheet.
 - Look at the date on day 9: it is today, and the ink really stops there. Come back tomorrow and there is a little more.
 - Press **Another seed**. Each of the twelve grows into its own plant with its own flower.
 - Change the language in the middle of the page. The label peels off, the plant stays.
 - Type a name at the very end and close the drawer.
+- Take a seed into care and come back to the first screen: the button is a tag with your name now, and the ink has gone further.
 
 ## Run it
 
@@ -50,7 +51,8 @@ The whole plant is one mesh of pen strokes. Every point knows the day it appears
 ```bash
 blender -b -P art/seeds.py -- export      # models
 node scripts/pack-seeds.mjs               # to public/models
-blender -b -P art/vault.py -- wall front  # any shot, see the top of the file
+blender -b -P art/vault.py -- aisle seal  # any shot, see the top of the file
+blender -b -P art/keep.py -- wall front    # the last screen
 blender -b -P art/pressed.py -- sheet     # the herbarium sheet
 python scripts/pack-art.py                # to public/img, with the Python inside Blender
 node scripts/paper.mjs                    # the tile of paper under every page

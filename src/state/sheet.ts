@@ -1,5 +1,5 @@
 import { type Accession, accession } from '../content/accessions';
-import { dayOf, midnight } from './days';
+import { dayOf, GROWN_BEFORE, midnight, SOWN_BEFORE } from './days';
 import { read, write } from './store';
 
 /** What this browser remembers about the visitor's sheets. */
@@ -18,6 +18,15 @@ export function choose(a: Accession): void {
   write('no', a.id);
 }
 export function firstDay(a: Accession): number {
+  const kept = care(a);
+  const seen = opened(a);
+  if (!kept) return seen;
+  // with a keeper the sheet shows the bank's own plant, and that one was sown long before
+  const back = new Date(kept.since);
+  back.setDate(back.getDate() - (GROWN_BEFORE - SOWN_BEFORE));
+  return Math.min(seen, back.getTime());
+}
+function opened(a: Accession): number {
   const all = read<Record<string, number>>('first', {});
   const known = all[a.id];
   if (known) return known;

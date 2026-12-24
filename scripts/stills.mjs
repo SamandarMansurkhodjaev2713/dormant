@@ -1,5 +1,6 @@
 // Photographs the drawing itself: whole plants for the letters page, and the scenes a browser without
-// WebGL shows instead of the canvas. node scripts/stills.mjs [plants|scenes]
+// WebGL shows instead of the canvas, and every seed as the first screen has it before the lens is ready.
+// node scripts/stills.mjs [plants|scenes|poses]
 import { writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -28,7 +29,7 @@ const shoot = (jobs) =>
     const canvas = document.createElement('canvas');
     document.body.append(canvas);
     let stage;
-    for (const { name, seed, size, act, time, shot, day, inked, dry } of list) {
+    for (const { name, seed, size, act, time, shot, day, inked, dry, pose } of list) {
       canvas.style.cssText = `position:fixed;left:0;top:0;width:${size[0]}px;height:${size[1]}px`;
       stage ??= new Stage(canvas, root);
       stage.resize();
@@ -36,6 +37,8 @@ const shoot = (jobs) =>
       await stage.load(a);
       // a pressed plant was washed first: no soil on it
       if (shot) stage.put({ seed: await readSeed(root, seed, false), drawing: draw(a, true) }, a);
+      const [w, h] = size;
+      stage.arrange({ wide: w / h, upright: w < h, below: 0.39, above: 0 });
       stage.land();
       if (shot) {
         const { marks } = stage.drawing;
@@ -59,9 +62,35 @@ const shoot = (jobs) =>
         inked: inked ?? 9,
         hand: { x: 0, y: 0, speed: 0, on: false },
         words: { x: 0, y: 0, w: 0, h: 0, on: false },
+        led: false,
         reduced: true,
       };
       for (let i = 0; i < 3; i++) stage.frame(0.016, input);
+      if (pose) {
+        // the square that .pose in main.css takes, with its edges melted into the sheet
+        const [w, h] = size;
+        const [x, y, side] = pose.map((v) => v * h);
+        const N = 760;
+        const c = document.createElement('canvas');
+        c.width = c.height = N;
+        const g = c.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(canvas, x - side / 2, y - side / 2, side, side, 0, 0, N, N);
+        const edge = g.createRadialGradient(N / 2, N / 2, N * 0.4, N / 2, N / 2, N / 2);
+        edge.addColorStop(0, '#000');
+        edge.addColorStop(0.5, '#0008');
+        edge.addColorStop(1, '#0000');
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = edge;
+        g.fillRect(0, 0, w, h);
+        let data = '';
+        for (let q = 0.72; q > 0.2; q -= 0.06) {
+          data = c.toDataURL('image/webp', q).split(',')[1];
+          if (data.length * 0.75 < 60_000) break;
+        }
+        out[name] = data;
+        continue;
+      }
       const cut = document.createElement('canvas');
       cut.width = size[0];
       cut.height = size[1];
@@ -99,7 +128,23 @@ const scenes = [
   'again',
 ];
 const jobs = [];
-if (only !== 'scenes')
+const ids = await page.evaluate(async () => {
+  const { ACCESSIONS } = await import('/src/content/accessions.ts');
+  return ACCESSIONS.map((a) => [a.seed, a.id]);
+});
+if (!only || only === 'poses')
+  for (const [seed, id] of ids) {
+    const place = { seed, act: 0 };
+    // centre and side of the square in heights of the window
+    jobs.push({
+      ...place,
+      name: `pose-${id}-w`,
+      size: [1620, 900],
+      pose: [0.729 * 1.8, 0.448, 0.931],
+    });
+    jobs.push({ ...place, name: `pose-${id}-t`, size: [800, 1290], pose: [0.31, 0.286, 0.614] });
+  }
+if (!only || only === 'plants')
   for (const seed of seeds)
     jobs.push({
       name: `plant-${seed}`,
@@ -111,7 +156,7 @@ if (only !== 'scenes')
       inked: 999,
       dry: true,
     });
-if (only !== 'plants')
+if (!only || only === 'scenes')
   scenes.forEach((id, i) =>
     jobs.push({ name: `scene-${id}`, seed: 'agrostemma', size: [1280, 800], act: i }),
   );

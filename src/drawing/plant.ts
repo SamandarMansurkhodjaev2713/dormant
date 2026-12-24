@@ -343,6 +343,8 @@ export function draw(a: Accession, pressed = false): Drawing {
   const cockle = a.flower === 'cockle';
   if (cockle) calyx(s, top[0], top[1], 1, 112, 122, 0.13);
   else bud(s, a.flower, top[0], top[1], 1, 116, 129);
+  for (const [dx, dy, r] of RAIN)
+    if (cockle || dy < 10) s.drop(top[0] + dx, top[1] + dy, r, 124 + dy * 0.08);
   const throat: Point = [top[0], top[1] + (cockle ? 11.5 : a.flower === 'ear' ? 18 : 6)];
   if (cockle)
     for (let i = 0; i < 5; i++)
@@ -384,6 +386,19 @@ export function draw(a: Accession, pressed = false): Drawing {
   };
 }
 
+/** Where water gathers on the bud: under the swelling, on the ribs, between the teeth. */
+const RAIN = [
+  [-3.3, 4.6, 0.72],
+  [3.2, 3.2, 0.8],
+  [0.7, 0.2, 0.9],
+  [-3.7, 8.6, 0.5],
+  [3.7, 8.2, 0.62],
+  [-0.9, 6.4, 0.42],
+  [-2.6, 15.5, 0.55],
+  [2.9, 17.6, 0.6],
+  [-1.2, 21.4, 0.45],
+] as const;
+
 /** One petal of the finished flower, dry and curled, on its way down. */
 function petal(s: Sheet, x: number, y: number, angle: number, length: number): void {
   const N = 36;
@@ -403,8 +418,8 @@ function petal(s: Sheet, x: number, y: number, angle: number, length: number): v
       return [p[0] - ((b[1] - o[1]) / l) * w * side, p[1] + ((b[0] - o[0]) / l) * w * side];
     });
   const [a, b] = [rail(1), rail(-1)];
-  s.fill(a, b, { from: 166, to: 168, kind: Kind.Paper });
-  s.fill(a, b, { from: 168, to: 171, kind: Kind.Pigment });
+  // it is there, painted, before the lens comes down to it
+  s.fill(a, b, { from: 160, to: 160.1, kind: Kind.Pigment });
   for (let i = 1; i < 12; i++)
     s.stroke(
       a.map((p, j) => {
@@ -413,10 +428,10 @@ function petal(s: Sheet, x: number, y: number, angle: number, length: number): v
         return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] as Point;
       }),
       0.13,
-      { from: 168, to: 170 },
+      { from: 160, to: 160.1 },
       0.1,
     );
-  s.stroke([...a, ...[...b].reverse()], 0.16, { from: 166, to: 170 }, 0.5);
+  s.stroke([...a, ...[...b].reverse()], 0.16, { from: 160, to: 160.1 }, 0.5);
 }
 
 /** While nothing happens, somebody mixes the colour of the flower on the empty part of the sheet. */

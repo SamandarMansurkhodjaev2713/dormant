@@ -13,6 +13,8 @@ export default ts.config(
         URL: 'readonly',
         location: 'readonly',
         OffscreenCanvas: 'readonly',
+        OfflineAudioContext: 'readonly',
+        window: 'readonly',
         createImageBitmap: 'readonly',
         fetch: 'readonly',
         btoa: 'readonly',

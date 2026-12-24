@@ -18,11 +18,11 @@ import {
 import type { Accession, SeedName } from '../content/accessions';
 import type { Drawing } from '../drawing/pen';
 import { GROUND } from '../drawing/plant';
-import { type Act, moment, ORDER, stage } from '../motion/acts';
+import { type Act, moment, ORDER, type Room, stage } from '../motion/acts';
 import { Ink } from './ink';
 import { FULL } from './chunks';
 import { Nursery, type Plant } from './nursery';
-import { background, layFibres, triangle } from './paper';
+import { background, layCrumbs, layFibres, triangle } from './paper';
 import { SeedView } from './seed';
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -41,10 +41,14 @@ export interface Input {
   words: { x: number; y: number; w: number; h: number; on: boolean };
   /** The hand is held still on the seed, or on the bud. */
   hold: 'seed' | 'bud' | undefined;
+  /** The page has moved down by itself, and the drawing follows at the pace of a root, not of the page. */
+  led: boolean;
   reduced: boolean;
 }
 
 const MAX_RATIO = 2;
+/** Frames without a change after which the first sheet is drawn once more at full sharpness. */
+const SETTLED = 12;
 const TIP_DOWN: ReadonlySet<SeedName> = new Set(['linum', 'fagopyrum', 'adonis']);
 /** Seeds whose brush or awn makes them longer than they look. */
 const CLOSER: Partial<Record<SeedName, number>> = { centaurea: 0.74, triticum: 0.9 };
@@ -71,6 +75,7 @@ export class Stage {
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera();
   private readonly fibre: WebGLRenderTarget;
+  private readonly crumb: WebGLRenderTarget;
   private readonly ink: Ink;
   private readonly seed: SeedView;
   private readonly hero = new Object3D();
@@ -80,6 +85,7 @@ export class Stage {
   private readonly spin = { velocity: new Vector3(0, 0, 0), held: false };
   private readonly u = {
     uFibre: { value: null } as IUniform,
+    uCrumb: { value: null } as IUniform,
     uRes: { value: new Vector2(1, 1) },
     uView: { value: new Vector4(0, 0, 1, 0) },
     uTone: { value: new Color() },
@@ -111,7 +117,8 @@ export class Stage {
     return this.time;
   }
   private acts: readonly Act[] = [];
-  private time = 0;
+  /** Where the lens is, in acts. */
+  time = 0;
   private started = false;
   private clock = 0;
   private wind = { now: 0, speed: 0 };
@@ -121,10 +128,9 @@ export class Stage {
   warm = 0;
   bloom = 0;
   /** The colour lies under the words now. */
-  flooded = false;
   private readonly nursery: Nursery;
   /** Share of full sharpness the picture is drawn at. The canvas itself never changes size for it. */
-  private share = { now: 1, goal: 1, since: 0 };
+  private share = { now: 1, goal: 1, since: 0, act: 0, most: 1 };
   private readonly costs = new Float32Array(90);
   private frames = 0;
   private away = 0;
@@ -170,6 +176,8 @@ export class Stage {
     this.spread = { scene: new Scene().add(mesh), mesh, part };
     this.fibre = layFibres(this.renderer, this.phone ? 768 : 1024);
     this.u.uFibre.value = this.fibre.texture;
+    this.crumb = layCrumbs(this.renderer, this.phone ? 512 : 1024);
+    this.u.uCrumb.value = this.crumb.texture;
     const uniforms = this.u as unknown as Record<string, IUniform>;
     this.ink = new Ink(uniforms);
     this.seed = new SeedView(this.renderer, uniforms, this.phone ? 2 : 4);
@@ -188,10 +196,11 @@ export class Stage {
   prepare(a: Accession): void {
     void this.nursery.get(a).catch(() => undefined);
   }
-  private put({ seed, drawing }: Plant, a: Accession): void {
+  private put({ seed, drawing, rime }: Plant, a: Accession): void {
     this.drawing = drawing;
+    this.shown = [];
     this.ink.load(drawing);
-    this.seed.load(seed);
+    this.seed.load(seed, rime);
     this.u.uTop.value = drawing.marks.top;
     this.u.uCot.value.set(...drawing.marks.cotyledon);
     const { leaf, leafWidth, leafAngle, tip } = drawing.marks;
@@ -221,6 +230,30 @@ export class Stage {
     return new Promise((done) => setTimeout(done, 340));
   }
 
+  /** Scenes a second, while the drawing is led. */
+  private pace = 0;
+  /** How dark it is over the sheet, 0 to 1. */
+  dark = 0;
+  private lamp: 'on' | 'going' | 'off' = 'on';
+  private asked = 0;
+  /**
+   * Somebody who jumps over several scenes is not shown all of them in a blur. The lamp goes out, the sheet
+   * is moved while nobody sees it, and the light comes back over the right place. True while it is dark.
+   */
+  private leap(step: number, to: number, led: boolean): boolean {
+    const pace = Math.abs(to - this.asked) / Math.max(step, 0.004);
+    this.asked = to;
+    if (this.lamp === 'on' && !led && Math.abs(to - this.time) > 0.9) this.lamp = 'going';
+    if (this.lamp === 'going') {
+      this.dark = Math.min(1, this.dark + step / 0.11);
+      if (this.dark >= 1) this.lamp = 'off';
+    } else if (this.lamp === 'off') {
+      // it waits for the hand to stop throwing the page about
+      if (pace < 3) this.lamp = 'on';
+    } else if (this.dark > 0) this.dark = Math.max(0, this.dark - step / 0.34);
+    return this.lamp === 'off';
+  }
+
   /** Lets the seed fall on the sheet from the height of the lens. */
   fall(): void {
     this.away = 0;
@@ -234,6 +267,7 @@ export class Stage {
   }
 
   resize(): void {
+    this.shown = [];
     const { clientWidth: w, clientHeight: h } = this.canvas;
     // past five million points nobody sees the difference, and the card does
     const ratio = Math.min(MAX_RATIO, devicePixelRatio, Math.sqrt(5.3e6 / (w * h)));
@@ -245,14 +279,49 @@ export class Stage {
     this.compose();
   }
 
+  private room: Room = { wide: 1.6, upright: false, below: 0.39, above: 0 };
+  /** The words have been laid out: the picture is staged around them. */
+  arrange(room: Room): void {
+    this.room = room;
+    this.shown = [];
+    this.compose();
+  }
   private compose(): void {
     if (this.drawing)
       this.acts = stage(
         this.drawing.marks,
         this.seed.reach * (CLOSER[this.drawing.seed] ?? 1),
-        this.canvas.clientWidth / this.canvas.clientHeight,
-        this.canvas.clientHeight,
+        this.room,
       );
+  }
+
+  /** Where the first seed is on the screen now, CSS pixels. Nothing once the lens has left it. */
+  seedAt(): { x: number; y: number; reach: number } | undefined {
+    if (!this.acts.length || this.time > 0.95) return undefined;
+    const { shot } = moment(this.acts, this.time);
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const k = h / shot.h;
+    return { x: w / 2 - shot.x * k, y: h / 2 + shot.y * k, reach: this.seed.reach * k };
+  }
+
+  /** The first sheet has come to rest, and the seed on it is still frozen. */
+  get still(): boolean {
+    return this.lying >= SETTLED && this.warm < 0.02 && this.time < 0.7;
+  }
+  /** Tips of ice that face the lens and the lamp, CSS pixels: only these can flash. */
+  glints(count: number): { x: number; y: number }[] {
+    const at = this.seedAt();
+    if (!at) return [];
+    const { shot } = moment(this.acts, this.time);
+    const k = this.canvas.clientHeight / shot.h;
+    this.hero.updateMatrix();
+    return this.seed.tips(count, this.hero.matrix).map((p) => {
+      const near = k / (1 - p.z / (shot.h * 2.5));
+      return {
+        x: this.canvas.clientWidth / 2 + (p.x - shot.x) * near,
+        y: this.canvas.clientHeight / 2 - (p.y - shot.y) * near,
+      };
+    });
   }
 
   /** Turns the seed under the finger, dx and dy in CSS pixels. */
@@ -277,18 +346,21 @@ export class Stage {
     if (!this.acts.length) return true;
     const step = Math.min(dt, 0.05);
     this.clock += input.reduced ? 0 : step;
+    this.pace = input.led ? Math.min(0.85, this.pace + step * 1.8) : 0;
+    const most = input.led ? this.pace * step : Infinity;
+    const next = (input.time - this.time) * (1 - Math.exp(-step * 9));
     this.time =
-      !this.started || input.reduced
+      !this.started || input.reduced || this.leap(step, input.time, input.led)
         ? input.time
-        : this.time + (input.time - this.time) * (1 - Math.exp(-step * 9));
+        : this.time + Math.max(-most, Math.min(most, next));
     if (Math.abs(this.time - input.time) < 1e-4) this.time = input.time;
     this.started = true;
     const plan = moment(this.acts, input.reduced ? Math.floor(this.time) + 0.79 : this.time);
     const { shot } = plan;
     this.wake(step, input);
     const now = { ...plan, grown: this.unfold(step, plan.grown, shot, input) };
-    this.soften(step, dt, input);
-    const { now: share } = this.share;
+    if (!this.idle) this.soften(step, dt, input);
+    const share = this.idle >= SETTLED ? 1 : this.share.now;
     const res = this.u.uRes.value.set(
       Math.round(this.canvas.width * share),
       Math.round(this.canvas.height * share),
@@ -298,7 +370,7 @@ export class Stage {
     this.u.uView.value.set(shot.x, shot.y, px, shot.roll);
     this.u.uTone.value.setRGB(...now.tone);
     this.u.uFlood.value = now.flood;
-    this.sky = { y: shot.y, h: shot.h, flood: now.flood };
+    this.sky = { x: shot.x, y: shot.y, h: shot.h, flood: now.flood };
     this.u.uAir.value.set(now.air[0], input.reduced ? 0 : now.air[1], 0);
     this.u.uGrown.value = now.grown;
     this.u.uInked.value = input.inked;
@@ -346,6 +418,9 @@ export class Stage {
 
     this.renderer.setRenderTarget(null);
     const seeds = this.seeds(step, now.grown, input);
+    // the frame already on the screen is the next one too, but for the one that brings full sharpness
+    if (this.rests(now.grown, [shot.x, shot.y, shot.h, now.flood]) && this.idle !== SETTLED)
+      return true;
     this.seed.quad.visible = seeds.length > 0 && this.near(shot, seeds);
     const macro =
       Math.max(0, Math.min(1, (36 - shot.h) / 22)) * (1 - Math.min(1, now.engrave * 1.6));
@@ -360,9 +435,15 @@ export class Stage {
           lift,
           focus: reach * (this.time > 9 ? GROWN : 1) * 0.98,
           blur: macro * 0.1,
-          rime: this.time > 5 ? 0 : 1 - smooth(0.8, 1.3, this.time),
+          // the engraver drew the seed without its frost
+          rime:
+            this.time > 5
+              ? 0
+              : (1 - smooth(0.8, 1.3, this.time)) * (1 - Math.min(1, now.engrave * 2)),
           crack:
-            this.time > 5 ? 0 : Math.max(smooth(0.72, 1, this.warm), smooth(1.02, 1.3, this.time)),
+            this.time > 5
+              ? 0
+              : Math.max(smooth(0.72, 1, this.warm), smooth(1.02, 1.3, this.time), now.engrave),
           warmth: { ...this.palm, reach: this.warm ** 0.8 * this.seed.reach * 3.4 },
         },
         seeds,
@@ -385,6 +466,27 @@ export class Stage {
     }
     return !input.reduced || this.time !== input.time;
   }
+
+  /**
+   * Until the seed is touched nothing on the first sheet moves by itself, and the card can rest.
+   * Counts the frames for which that has been so.
+   */
+  private rests(grown: number, view: number[]): boolean {
+    const { x, y } = this.u.uLamp.value;
+    const { position: p, quaternion: q } = this.hero;
+    view.push(this.warm, this.u.uHush.value, p.x, p.y, p.z, q.x, q.y, q.z, q.w, x, y);
+    const near = view.map((v, i) => Math.abs(v - (this.shown[i] ?? NaN)) < 2e-4);
+    const same = near.every(Boolean);
+    // the lamp that leans after the pointer, last in the list, moves nothing but the light
+    this.lying = near.slice(0, -2).every(Boolean) ? this.lying + 1 : 0;
+    if (!same) this.shown = view;
+    this.idle = same && grown <= 1 ? this.idle + 1 : 0;
+    return this.idle > 0;
+  }
+  private shown: number[] = [];
+  private idle = 0;
+  /** The same, but for the light. */
+  private lying = 0;
 
   private readonly palm = { x: 0, y: 0 };
   /** A seed held in the hand takes the warmth in, and gives it back slowly when it is let go. */
@@ -424,29 +526,47 @@ export class Stage {
     input: Input,
   ): number {
     const at = this.time - FLOWER;
-    if (at < 0.12) this.bloom = Math.max(0, this.bloom - step / 0.5);
-    else if (input.reduced) this.bloom = 1;
+    // with less motion the flower is simply open, and stays on its paper
+    if (input.reduced) this.bloom = at >= 0 ? 1 : 0;
+    else if (at < 0.12) this.bloom = Math.max(0, this.bloom - step / 0.5);
     else if (at > 0.8) this.bloom = Math.min(1, this.bloom + step / 1.1);
     else if (input.hold === 'bud' || at > 0.46 || this.bloom > 0.5)
       this.bloom = Math.min(1, this.bloom + step / 4.4);
     const { uBloom, uDrain } = this.u;
+    if (this.lamp === 'off') this.bloom = at > 0.8 ? 1 : 0;
     const run = smooth(0.56, 1, this.bloom);
     const gone = smooth(0.84, 1.16, at);
     uBloom.value.z = run ** 1.4 * shot.h * 2.3 - 12;
-    uBloom.value.w = run > 0 && gone < 1 ? 1 : 0;
+    uBloom.value.w = run > 0 && gone < 1 && !input.reduced ? 1 : 0;
     uDrain.value = shot.y + shot.h * (0.62 - gone * 1.75);
-    this.flooded = run > 0.56 && gone < 0.34;
     if (at < -0.2) return grown;
     const { bloom } = this;
     return at < 0.8 ? Math.min(grown, 146) + 13.5 * bloom : grown - 13.5 * (1 - bloom);
   }
 
-  private sky = { y: 0, h: 10, flood: 99 };
+  private sky = { x: 0, y: 0, h: 10, flood: 99 };
   /** Whether the dark wash is what lies behind this height of the window, in CSS pixels from its top. */
   washed(top: number): boolean {
     const { y, h, flood } = this.sky;
     const at = y + h * (0.5 - top / this.canvas.clientHeight);
     return at < GROUND - 0.4 && at > flood + 1.2;
+  }
+
+  /** What the running colour does to a piece of the screen: leaves it alone, covers it, or cuts through it. */
+  stained(room: { l: number; r: number; t: number; b: number }): 'dry' | 'wet' | 'edge' {
+    const { uBloom, uDrain } = this.u;
+    if (!uBloom.value.w) return 'dry';
+    const { x, y, h } = this.sky;
+    const unit = h / this.canvas.clientHeight;
+    const up = (px: number): number => y + h * 0.5 - px * unit;
+    // on its way in it is quick: the words turn as it passes the middle of them
+    const across = x + ((room.l + room.r) / 2 - this.canvas.clientWidth / 2) * unit;
+    const down = up((room.t + room.b) / 2);
+    const way = Math.hypot(across - uBloom.value.x, (down - uBloom.value.y) * 1.12);
+    if (uBloom.value.z < way) return 'dry';
+    // on its way out it goes as fast as the hand that scrolls, and may stop anywhere
+    if (up(room.b) > uDrain.value + 14) return 'dry';
+    return up(room.t) < uDrain.value ? 'wet' : 'edge';
   }
 
   /** Clears room for the words, and lets the old room fill up before it opens a new one. */
@@ -538,23 +658,39 @@ export class Stage {
    * A card that is plainly too slow is not made to wait for that.
    */
   private slow = 0;
+  /** One refresh of this screen, seconds: sixty frames are the best a sixty hertz screen can do. */
+  private tick = 1 / 60;
   private soften(step: number, dt: number, input: Input): void {
     const { share } = this;
     share.since += step;
     this.costs[this.frames++ % 90] = dt;
     this.slow += (Math.min(dt, 0.05) - this.slow) * 0.08;
+    this.tick = Math.min(this.tick * 1.002, Math.max(dt, 0.004));
+    const { tick } = this;
+    // a pen line has to stay a pen line: never below one and a quarter pixels to a point of the page
     const least = Math.max(0.6, Math.min(1, 1.25 / this.renderer.getPixelRatio()));
-    if (share.since > 0.7 && this.frames > 20 && this.slow > 0.027 && share.goal > least) {
-      share.goal = Math.max(least, share.goal - 0.2);
+    const act = Math.floor(this.time);
+    if (act !== share.act) Object.assign(share, { act, most: 1 });
+    const lower = (by: number): void => {
+      // what was too much for this scene is not tried again in it, or the sharpness would pump
+      share.goal = share.most = Math.max(least, share.goal - by);
       share.since = 0;
-    } else if (share.since > 2 && this.frames >= 90) {
+    };
+    if (
+      share.goal > least &&
+      share.since > 0.7 &&
+      this.frames > 20 &&
+      this.slow > Math.max(0.0155, tick * 1.25)
+    )
+      lower(this.slow > 0.027 ? 0.2 : 0.1);
+    else if (share.since > 2 && this.frames >= 90) {
       const late = this.costs.toSorted()[80] ?? 0;
       const still = Math.abs(input.time - this.time) < 0.001;
-      // a pen line has to stay a pen line: never below one and a quarter pixels to a point of the page
-      if (late > 0.0215 && late < 0.2 && share.goal - 0.1 >= least) share.goal -= 0.1;
-      else if (still && late < 0.0125 && share.goal < 1) share.goal += 0.05;
-      else return this.approach(step);
-      share.since = 0;
+      if (late > Math.max(0.0175, tick * 1.3) && late < 0.2 && share.goal > least) lower(0.1);
+      else if (still && late < Math.max(0.0125, tick * 1.15) && share.goal < share.most) {
+        share.goal = Math.min(share.most, share.goal + 0.05);
+        share.since = 0;
+      }
     }
     this.approach(step);
   }
@@ -568,6 +704,7 @@ export class Stage {
     this.ink.dispose();
     this.seed.dispose();
     this.fibre.dispose();
+    this.crumb.dispose();
     this.small.dispose();
     this.spread.mesh.geometry.dispose();
     this.spread.mesh.material.dispose();

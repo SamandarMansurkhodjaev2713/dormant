@@ -3,6 +3,8 @@ export const STAGES = [1, 2, 4, 6, 9, 39, 69, 99, 129, 159, 189] as const;
 export const LAST = 189;
 /** The bank sows the sheet before anyone arrives, so there is ink on it at the first visit. */
 export const SOWN_BEFORE = 8;
+/** The bank keeps its own plant of every kind, sown this long ago. A sheet with a keeper catches up with it. */
+export const GROWN_BEFORE = 40;
 /** Without a keeper the ink stops here. */
 export const FREE_UNTIL = 39;
 

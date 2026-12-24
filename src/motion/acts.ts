@@ -36,16 +36,32 @@ export const ORDER = [
   'flower',
   'again',
 ] as const;
+export type ActId = (typeof ORDER)[number];
 
 const SOAKED = -900;
 const shot = (x: number, y: number, h: number, roll = 0): Shot => ({ x, y, h, roll });
+
+/** The window the path is staged for, and how much of its height the words need. */
+export interface Room {
+  /** Width over height. */
+  readonly wide: number;
+  /** Taller than wide: the picture stands above the words, not beside them. */
+  readonly upright: boolean;
+  /** Share of an upright window the words take at the bottom. */
+  readonly below: number;
+  /** In a wide one, the share above which the words written over the soil end. */
+  readonly above: number;
+}
+
+/** How much farther the lens stands from an upright sheet when the words take this share of it. */
+export const farther = (below: number): number => Math.min(1.45, Math.max(1, 0.61 / (1 - below)));
 
 /**
  * The whole path as a list of camera set-ups. A phone gets its own set-ups, not a crop:
  * the subject takes the full width above and the words keep the lower third.
  */
-export function stage(m: Landmarks, reach: number, wide: number, tall: number): readonly Act[] {
-  const phone = wide < 0.8;
+export function stage(m: Landmarks, reach: number, room: Room): readonly Act[] {
+  const { wide, upright: phone } = room;
   const [tx, ty] = m.tip;
   const [lx, ly] = m.leaf;
   const [bx, by] = m.bud;
@@ -55,10 +71,17 @@ export function stage(m: Landmarks, reach: number, wide: number, tall: number): 
   const petal = m.flowerSize;
   const w = m.leafWidth;
   const half = m.top * 0.52;
+  // on a window that is not very wide the seed gets smaller, so it never comes near the headline
+  const size = Math.max(5.8, 9.28 / wide) * k;
   const seed = phone
     ? shot(0, -1.78 * k, Math.max(8.8, 4.3 / wide) * k)
-    : shot(-1.22 * wide * k, -0.28 * k, 5.8 * k);
-  const root = phone ? shot(0, -2.4 * k, seed.h) : shot(seed.x * 1.05, -1.35 * k, 6.8 * k);
+    : shot(-0.21 * wide * size, -0.048 * size, size);
+  const root = phone
+    ? shot(0, -2.4 * k, seed.h)
+    : shot(-0.188 * wide * size * 1.17, -0.2 * size * 1.17, size * 1.17);
+  /** Looks at the plant so that the soil begins below the last of the words, however low the window is. */
+  const above = (x: number, h: number, line: number): Shot =>
+    shot(x, m.ground + h * (Math.min(0.93, Math.max(line, room.above)) - 0.5), h);
 
   /** Aims so that the point stands a sixth of the frame to the right of its middle, whatever the roll. */
   const beside = (x: number, y: number, h: number, roll: number): Shot => {
@@ -66,9 +89,9 @@ export function stage(m: Landmarks, reach: number, wide: number, tall: number): 
     return shot(x - Math.cos(roll) * d, y - Math.sin(roll) * d, h, roll);
   };
 
-  // the words take about 330 px of any phone. On a short one the lens steps back and keeps the top of the
-  // frame where it was, so the same picture fits into the room that is left
-  const back = phone ? Math.min(1.45, Math.max(1, 0.61 / (1 - 330 / tall))) : 1;
+  // where the words take more than their share of an upright window, the lens steps back and keeps the top of
+  // the frame where it was, so the same picture fits into the room that is left
+  const back = phone ? farther(room.below) : 1;
   const short = (s: Shot): Shot => ({ ...s, y: s.y - (s.h * (back - 1)) / 2, h: s.h * back });
 
   // no wash on the bare sheet: its edge waits above the frame
@@ -103,14 +126,14 @@ export function stage(m: Landmarks, reach: number, wide: number, tall: number): 
     act(
       'stem',
       [3.9, 6.3],
-      [shot(-12, m.ground + 12, 36), shot(-13, m.ground + 15.6, 46)],
+      [above(-12, 36, 0.833), above(-13, 46, 0.839)],
       [shot(0, m.ground - 7, 52), shot(0, m.ground - 8.5, 62)],
       { tone: [0.83, 0.872, 0.858] },
     ),
     act(
       'today',
       [6.6, 9],
-      [shot(-26, m.ground + 34, 92), shot(-27, m.ground + 36.5, 98)],
+      [above(-26, 92, 0.869), above(-27, 98, 0.872)],
       [shot(0, m.ground - 8, 80), shot(0, m.ground - 8, 86)],
     ),
     act(

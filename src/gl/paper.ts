@@ -4,6 +4,7 @@ import {
   CustomBlending,
   DoubleSide,
   GLSL3,
+  HalfFloatType,
   LinearMipmapLinearFilter,
   MaxEquation,
   Mesh,
@@ -18,7 +19,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { random } from '../drawing/pen';
-import { FULL, PAPER } from './chunks';
+import { FULL, HUSH, PAPER } from './chunks';
 
 const HEAD = 'precision highp float;\n';
 
@@ -148,6 +149,77 @@ export function layFibres(renderer: WebGLRenderer, size: number): WebGLRenderTar
   return out;
 }
 
+const CRUMBS = /* glsl */ `precision highp float;
+uniform float s; out vec4 o;
+float one(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float value(vec2 p, float n) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 j = mod(i + 1., n) + .5; i = mod(i, n) + .5;
+  return mix(mix(one(i), one(vec2(j.x, i.y)), f.x), mix(one(vec2(i.x, j.y)), one(j), f.x), f.y);
+}
+// lumps that were pressed against each other: rounded on top, with an air gap between any two
+vec2 clods(vec2 u, float n, float seed) {
+  vec2 p = u * n;
+  p += (vec2(value(p * 2., n * 2.), value(p * 2. + 5., n * 2.)) - .5) * .42 + (vec2(value(p * 6., n * 6.), value(p * 6. + 9., n * 6.)) - .5) * .14;
+  vec2 i = floor(p); float a = 9., b = 9., id = 0.;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+    vec2 c = i + vec2(x, y), m = mod(c, n) + vec2(seed, seed * 1.7);
+    float r = one(m + vec2(7.7, 2.2)), d = distance(c + .12 + .76 * vec2(one(m), one(m.yx + vec2(3.1, 1.3))), p) - r * .34;
+    if (d < a) { b = a; a = d; id = r; } else b = min(b, d);
+  }
+  return vec2(smoothstep(0., .42, b - a) * (.45 + .55 * id) * sqrt(clamp(1. - (a + .34) * (a + .34) * .7, 0., 1.)), id);
+}
+void main() {
+  vec2 u = gl_FragCoord.xy * s, big = clods(u, 8., 1.);
+  float h = big.x * .60 + clods(u, 19., 4.).x * .27 * (.4 + .6 * big.x) + clods(u, 43., 9.).x * .13 * (.5 + .5 * big.x) + value(u * 90., 90.) * .04;
+  o = vec4(h, big.y, 0., 1.);
+}`;
+
+/** One repeating tile of loose soil, as slope, height and clod. Made once on the card, like the paper. */
+export function layCrumbs(renderer: WebGLRenderer, size: number): WebGLRenderTarget {
+  const rough = new WebGLRenderTarget(size, size, {
+    depthBuffer: false,
+    type: HalfFloatType,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
+  });
+  const out = new WebGLRenderTarget(size, size, {
+    depthBuffer: false,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
+    minFilter: LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  });
+  const pass = (fragmentShader: string, uniforms: Record<string, IUniform>): RawShaderMaterial =>
+    new RawShaderMaterial({
+      glslVersion: GLSL3,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { s: { value: 1 / size }, ...uniforms },
+      vertexShader: FULL,
+      fragmentShader,
+    });
+  const heap = pass(CRUMBS, {});
+  const slope = pass(
+    `${HEAD}uniform sampler2D t; uniform float s; out vec4 o;
+      void main(){ vec2 u = gl_FragCoord.xy * s; vec2 h = texture(t, u).xy;
+        vec2 d = vec2(texture(t, u - vec2(s, 0)).r - texture(t, u + vec2(s, 0)).r, texture(t, u - vec2(0, s)).r - texture(t, u + vec2(0, s)).r);
+        o = vec4(d / s / 240. + .5, h); }`,
+    { t: { value: rough.texture } },
+  );
+  const mesh = new Mesh(triangle(), heap);
+  mesh.frustumCulled = false;
+  const scene = new Scene().add(mesh);
+  const camera = new OrthographicCamera();
+  renderer.setRenderTarget(rough);
+  renderer.render(scene, camera);
+  mesh.material = slope;
+  renderer.setRenderTarget(out);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  for (const d of [mesh.geometry, heap, slope, rough]) d.dispose();
+  return out;
+}
+
 /** The bare sheet: paper, the ink wash that stands for soil, and the weather above it. */
 export function background(uniforms: Record<string, IUniform>): Mesh {
   const material = new RawShaderMaterial({
@@ -156,7 +228,7 @@ export function background(uniforms: Record<string, IUniform>): Mesh {
     depthWrite: false,
     uniforms,
     vertexShader: FULL,
-    fragmentShader: `${HEAD}${PAPER}
+    fragmentShader: `${HEAD}${PAPER}${HUSH}
 out vec4 o;
 float rain(vec2 px, float s, float speed) {
   vec2 q = px / uRes.y * s; q.x += q.y * .16;
@@ -173,10 +245,10 @@ void main() {
     float cloud = smoothstep(.42, .74, fbm(w * vec2(.013, .024) + vec2(uTime * .006, 0.)) + .1);
     c *= 1. - uAir.x * cloud * (.55 + .3 * f.z);
   }
-  if (uAir.y > 0.) c = mix(c, INK, uAir.y * (.62 * rain(px, 27., .9) + .42 * rain(px + 91., 49., 1.2)) * (.55 + .8 * f.z));
+  if (uAir.y > 0.) c = mix(c, INK, uAir.y * hush(px) * (.62 * rain(px, 27., .9) + .42 * rain(px + 91., 49., 1.2)) * (.55 + .8 * f.z));
   // the wash dries with a darker rim, as watercolour does
   float rim = wash * (1. - wash) * 4.;
-  c = mix(c, soilAt(w, f), wash) * (1. - rim * .30);
+  if (wash > .002) c = mix(c, soilAt(w, f), wash) * (1. - rim * .30);
   o = vec4(c, 1.);
 }`,
   });

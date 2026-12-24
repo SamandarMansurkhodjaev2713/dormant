@@ -13,12 +13,12 @@ import {
   type IUniform,
 } from 'three';
 import { FLOATS, type Drawing } from '../drawing/pen';
-import { PAPER } from './chunks';
+import { HUSH, PAPER } from './chunks';
 
 const VERTEX = /* glsl */ `
 precision highp float;
 in vec2 aPos, aDir, aPen, aBend; in float aDay, aAlong, aKind;
-uniform vec2 uRes; uniform vec4 uView; uniform float uGround, uTop, uTime, uGrown, uWind; uniform vec4 uHand; uniform vec2 uCot; uniform vec4 uOpen;
+uniform vec2 uRes; uniform vec4 uView; uniform float uGround, uTop, uTime, uGrown, uWind; uniform vec4 uHand; uniform vec3 uAir; uniform vec2 uCot; uniform vec4 uOpen;
 out vec2 vWorld; out float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat out int vKind;
 void main() {
   int kind = int(aKind + .5);
@@ -80,6 +80,12 @@ void main() {
   vFade = min(1., px / .5);
   float grow = aPen.x > 0. ? vHalf + 1. : 0.;
   vSide = aPen.x > 0. ? aPen.y * grow : aPen.y;
+  if (kind == 10) {
+    // fills for most of its time, then goes, longer and faster as it falls
+    float turn = fract(uTime * .11 + aBend.y), fall = max(0., turn - .8) / .2;
+    p += aDir * vec2(1. - .25 * fall, 1. + .7 * fall) * smoothstep(0., .7, turn) * smoothstep(.15, .5, uAir.y);
+    p.y -= fall * fall * 44.;
+  } else
   p += dir * aPen.y * grow / uView.z;
   vWorld = p; vDay = aDay; vAlong = aAlong; vPhase = aBend.y; vKind = kind; vReach = aBend.x;
   vec2 q = (p - uView.xy) * uView.z; float c = cos(-uView.w), s = sin(-uView.w);
@@ -88,8 +94,8 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 precision highp float;
-${PAPER}
-uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec4 uTrial; uniform vec2 uTip;
+${PAPER}${HUSH}
+uniform float uGrown, uInked; uniform vec4 uTrial; uniform vec2 uTip;
 in vec2 vWorld; in float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat in int vKind;
 out vec4 o;
 float line(float x, float half_) { return 1. - smoothstep(half_ - .5, half_ + .5, abs(x)); }
@@ -115,15 +121,6 @@ vec2 brush(vec2 p) {
     most = max(most, a); coats += a * (1. + .5 * smoothstep(.72, .96, abs(v)) + .5 * (1. - smoothstep(0., .3, q.x - .2 * v * v)));
   }
   return vec2(most, coats);
-}
-// a plate is left unfinished where its caption goes
-float hush(vec2 px) {
-  vec2 b = abs(px - uQuiet.xy) - uQuiet.zw;
-  float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.), unit = uRes.y * .001;
-  // lines stop short of the words by uneven amounts, and never run into them
-  float torn = -noise(px / unit * .013) * 46. - noise(px / unit * .11) * 20.;
-  float room = uHush * (1. - smoothstep(8. * unit, 26. * unit, d + torn * unit));
-  return 1. - room * .96;
 }
 void draw() {
   if (vDay > uGrown) discard;
@@ -159,19 +156,40 @@ void draw() {
     float bleed = vDay + (vPhase > 50. ? 0. : (fbm(vWorld * .8) - .45) * 2.4);
     if (bleed > uGrown) discard;
     float edge = smoothstep(.62, 1., abs(vSide)) , rim = 1. - smoothstep(0., .7, uGrown - bleed);
+    // Silk that was folded for months: pleats run from the throat outwards and fan, finer ones lie across them
+    float pleat = noise(vec2(vSide * 15. + vPhase, vAlong * 1.6 + vPhase)), silk = noise(vec2(vSide * 64., vAlong * 5. + vPhase)), crease = noise(vWorld * vec2(1.1, 2.3) + vPhase);
+    float big = step(50., vPhase), fold = (pleat - .5) * .62 + (silk - .5) * .34 + (crease - .5) * .30;
+    // one skin of it lets the lamp through. Near the claw, and along the middle, there is more of it to go through
+    float thin = smoothstep(.22, .80, vAlong) * (1. - .55 * exp(-vSide * vSide * 26.)) * (.72 + .5 * crease);
     vec3 c = uPigment * mix(1.32, .86, smoothstep(.12, .95, vAlong));
     c = mix(c, mix(uPigment, GOUACHE, .72), smoothstep(.34, .06, vAlong));
+    c *= 1. + fold * mix(.35, .85, big);
+    c += (uPigment * vec3(1., .62, .92) + vec3(.10, .03, .07)) * .26 * thin * big * (1. - flood * .7) * smoothstep(-.9, .7, vSide * uLamp.x * 2. + .45 - fold);
     c *= 1. - .16 * edge - .18 * rim + (fbm(vWorld * vec2(.5, .9)) - .45) * .5;
     c *= 1. + (f.z - .5) * .22 + dot(f.xy, vec2(-.6, .7)) * .12;
     // where one petal lies over another the paint has pooled along its edge
-    c *= 1. - .46 * smoothstep(.86, .99, abs(vSide)) * smoothstep(.1, .4, vAlong);
+    // and the edge itself is nowhere the same: rolled and dark here, a bare lit cut there
+    float rag = noise(vec2(vAlong * 11. + vPhase * 3., sign(vSide) * 4.)), side = abs(vSide);
+    c *= 1. - .50 * smoothstep(.93 - .13 * rag, .985, side) * smoothstep(.1, .4, vAlong);
+    c = mix(c, mix(uPigment, GOUACHE, .46), big * .75 * smoothstep(.968, .982, side) * smoothstep(1., .99, side) * smoothstep(.42, .70, rag) * smoothstep(.25, .5, vAlong));
     // the petals keep the deepest of it once the rest has run
     c *= mix(1., .80, flood);
     // in the bud there is only a promise of it, and what is left on the plant afterwards goes brown
     vec3 bare = sheet(vWorld, f, px);
     if (vDay < 140.) c = mix(bare * mix(vec3(1.), c / max(.001, max(c.r, max(c.g, c.b))), .22), c, smoothstep(145.8, 148.5, uGrown));
-    else if (vPhase < 50. && vDay < 165.) c = mix(c, bare * vec3(.72, .66, .58), smoothstep(162., 172., uGrown));
+    // the smaller flowers have let their petals go while the colour was running off the sheet
+    else if (vPhase < 50. && vDay < 159.5 && noise(vWorld * 1.3) < smoothstep(160., 167., uGrown) * 1.02) discard;
     o = vec4(c, 1.) * .95; return;
+  }
+  if (vKind == 10) {
+    // a drop is a small lens: dark where it is lit, bright at the far edge, and heavier below
+    vec2 q = vec2(vSide * (1. + .38 * smoothstep(-.2, 1., vAlong)), vAlong);
+    float r = length(q), body = 1. - smoothstep(.86, .98, r); if (body <= 0.) discard;
+    vec3 c = sheet(vWorld, f, px);
+    c *= mix(.62, 1.22, smoothstep(.7, -.8, dot(q, vec2(-.45, .8))));
+    c = mix(c, INK, .72 * smoothstep(.62, .9, r));
+    c = mix(c, vec3(1.), smoothstep(.24, .12, length(q - vec2(-.34, .30))));
+    o = vec4(c, 1.) * body; return;
   }
   if (vKind == 9) {
     // trying to mix the colour of a flower that is months away. Each dab is a little closer
@@ -190,7 +208,10 @@ void draw() {
   if (vKind == 6) {
     float lit = clamp(.55 - vSide * .30 - (vAlong - .5) * .75, 0., 1.);
     vec3 c = mix(vec3(.085, .115, .105), vec3(.235, .285, .268), lit) * (.72 + .62 * fbm(vWorld * .55 + 9.));
-    c *= 1. + (f.z - .5) * .3;
+    // a stone is pitted, and wet on the side the water comes from
+    vec4 pit = textureLod(uCrumb, vWorld * .083 + .5, max(0., log2(.083 * float(textureSize(uCrumb, 0).x) / uView.z)));
+    float face = dot(pit.xy * 4. - 2., vec2(-.66, .75));
+    c *= (1. + (f.z - .5) * .2) * (1. + clamp(face * .42, -.4, .7)) * (.82 + .36 * pit.z);
     o = vec4(c, 1.) * wash; return;
   }
   float d = vHalf - abs(vSide);
