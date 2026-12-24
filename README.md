@@ -10,8 +10,9 @@ Dormant is invented. The species are real. The numbers, places and keepers are e
 
 ## What to try
 
-- Turn the seed with your hand, then click it.
+- Hold the frozen seed and do not move. It warms from minus eighteen to plus twenty, the coat splits, and the sheet follows the root down.
 - Scroll slowly from day 1 to day 189. The camera never cuts.
+- On day 159 keep your hand on the bud. Five petals unroll one after another, and the only strong colour of the whole story takes the sheet.
 - Look at the date on day 9: it is today, and the ink really stops there. Come back tomorrow and there is a little more.
 - Press **Another seed**. Each of the twelve grows into its own plant with its own flower.
 - Change the language in the middle of the page. The label peels off, the plant stays.

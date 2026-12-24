@@ -85,15 +85,15 @@ test('the language changes in place and Back undoes it', async ({ page }) => {
   await link.click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(page).toHaveURL(/\/ru\/adopt/);
-  await expect(page.locator('h1')).toHaveText('Подпишите ящик.');
+  await expect(page.locator('main h1')).toHaveText('Подпишите ящик.');
   await expect(page.locator('#name')).toHaveValue('Maren');
   await expect(link).toBeFocused();
   await expect(page).toHaveTitle(/опеку/);
   await page.goBack();
-  await expect(page.locator('h1')).toHaveText('Put your name on a drawer.');
+  await expect(page.locator('main h1')).toHaveText('Put your name on a drawer.');
   await page.goForward();
   await page.reload();
-  await expect(page.locator('h1')).toHaveText('Подпишите ящик.');
+  await expect(page.locator('main h1')).toHaveText('Подпишите ящик.');
 });
 
 test('a Russian browser starts in Russian, once', async ({ browser, baseURL }) => {

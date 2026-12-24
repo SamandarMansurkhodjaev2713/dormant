@@ -18,7 +18,7 @@ import { PAPER } from './chunks';
 const VERTEX = /* glsl */ `
 precision highp float;
 in vec2 aPos, aDir, aPen, aBend; in float aDay, aAlong, aKind;
-uniform vec2 uRes; uniform vec4 uView; uniform float uGround, uTop, uTime, uGrown, uWind; uniform vec4 uHand; uniform vec2 uCot;
+uniform vec2 uRes; uniform vec4 uView; uniform float uGround, uTop, uTime, uGrown, uWind; uniform vec4 uHand; uniform vec2 uCot; uniform vec4 uOpen;
 out vec2 vWorld; out float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat out int vKind;
 void main() {
   int kind = int(aKind + .5);
@@ -40,12 +40,35 @@ void main() {
     } else p = arc + right * p.x;
     dir = right * aDir.x + up * aDir.y;
   }
+  // Petals of the big flower carry a phase above 100: it says which way each one points.
+  // They stand rolled together in the bud, come down one after another, and in the end let go.
+  float loose = 0.;
+  if (aBend.y > 50. && uOpen.w > 0.) {
+    float phi = aBend.y - 100., C = cos(phi), S = sin(phi), turn = .5 - .40 * S + .10 * C;
+    float born = uOpen.z + uOpen.w * .5 * turn;
+    float k = clamp((uGrown - born) / (uOpen.w * .52), 0., 1.) - 1.;
+    float open = 1. + k * k * (2.1 * k + 1.1);   // a little too far, then back
+    float E = (1. - open) * 1.42, c = .637, s = .771;
+    vec2 A = vec2(C, S * c + .3 * s), B = vec2(-S, C * c), q = p - uOpen.xy;
+    float det = A.x * B.y - A.y * B.x, l = (q.x * B.y - q.y * B.x) / det, w = (A.x * q.y - A.y * q.x) / det;
+    vec2 lift = vec2(C * cos(E), S * cos(E) * c + (sin(E) + .3 * cos(E)) * s);
+    q = l * lift * mix(.8, 1., open) + w * B * mix(.42, 1., clamp(open, 0., 1.));
+    float go = clamp((uGrown - 160.2 - 6.4 * fract(turn * 2.3)) / 9., 0., 1.);
+    if (go > 0.) {
+      float a = go * (2.2 + turn * 3.) * (C > 0. ? -1. : 1.) + .5 * sin(go * 9.), ca = cos(a), sa = sin(a);
+      vec2 mid = l > -99. ? lift * 9. : vec2(0.);
+      q -= mid; q = vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y) * vec2(mix(1., .72 + .28 * cos(go * 11.), go), 1.) + mid;
+      q += vec2(sin(go * 7. + phi) * 9. * go + C * 12. * go, -go * go * 150. - step(1., go) * 900.);
+      loose = go;
+    }
+    p = uOpen.xy + q;
+  }
   float h = max(0., p.y - uGround), t = h / uTop;
   if (kind == 9) h = t = 0.;   // paint on paper does not sway
   float lean = uWind * t * t * 20.;
   p.x += lean; p.y -= abs(lean) * t * .22;
   float calm = min(1., h * .2);
-  p += aBend.x * calm * (vec2(sin(uTime * .9 + aBend.y), .7 * cos(uTime * 1.13 + aBend.y * 1.7)) * (.10 + abs(uWind) * .35) + uWind * vec2(.7, -.25));
+  p += (loose > 0. ? 0. : aBend.x) * calm * (vec2(sin(uTime * .9 + aBend.y), .7 * cos(uTime * 1.13 + aBend.y * 1.7)) * (.10 + abs(uWind) * .35) + uWind * vec2(.7, -.25));
   vec2 d = p - uHand.xy;
   p.x += uHand.w * calm * exp(-dot(d, d) / (uHand.z * uHand.z));
   bool body = kind == 4 || kind == 5 || kind == 8;
@@ -66,7 +89,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${PAPER}
-uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec3 uPigment; uniform vec4 uTrial; uniform vec2 uTip;
+uniform float uGrown, uInked, uHush; uniform vec4 uQuiet; uniform vec4 uTrial; uniform vec2 uTip;
 in vec2 vWorld; in float vSide, vHalf, vDay, vAlong, vFade, vPhase, vReach; flat in int vKind;
 out vec4 o;
 float line(float x, float half_) { return 1. - smoothstep(half_ - .5, half_ + .5, abs(x)); }
@@ -113,6 +136,9 @@ void draw() {
   float wash = vKind == 0 && vWorld.y > uGround - 2. ? 0. : washAt(vWorld, f);
   float wet = drawn ? 1. - smoothstep(0., .5 + vDay * .05, uGrown - vDay) : 0.;
   vec3 pen = drawn ? mix(INK * (1.18 - .3 * f.z), INK * .45, wet) : LEAD;
+  float flood = floodAt(vWorld, f);
+  // on wet colour the pen shows as a darker shade of it
+  pen = mix(pen, uPigment * .20 + INK * .25, flood * .9);
   float grain = drawn ? .93 + .07 * smoothstep(.1, .5, f.z) : smoothstep(.06, .52, f.z + .16) * .82;
 
   if (vKind == 1) {
@@ -128,11 +154,12 @@ void draw() {
     vec2 at = vWorld - uTrial.xy, way = vec2(cos(uTrial.w), sin(uTrial.w));
     vec2 paint = drawn ? vec2(0.) : brush(vec2(dot(at, way), dot(at, vec2(-way.y, way.x))) / uTrial.z);
     float pool = clamp(paint.y - 1., 0., 1.2);
-    c = mix(c, c * GREEN * (1.16 - .42 * mottle - .34 * pool - .22 * smoothstep(.2, 1., vSide)), max(wet * (.80 + .3 * mottle), paint.x * .94));
+    c = mix(c, c * GREEN * (1.16 - .42 * mottle - .34 * pool - .22 * smoothstep(.2, 1., vSide)), max(wet * (.80 + .3 * mottle), paint.x * .72));
     o = vec4(c, 1.); return;
   }
   if (vKind == 2) {
-    float bleed = vDay + (fbm(vWorld * .8) - .45) * 2.4;
+    // a petal of the big flower unrolls already painted, the others take the colour up from the throat
+    float bleed = vDay + (vPhase > 50. ? 0. : (fbm(vWorld * .8) - .45) * 2.4);
     if (bleed > uGrown) discard;
     float edge = smoothstep(.62, 1., abs(vSide)) , rim = 1. - smoothstep(0., .7, uGrown - bleed);
     vec3 c = uPigment * mix(1.32, .86, smoothstep(.12, .95, vAlong));
@@ -141,6 +168,12 @@ void draw() {
     c *= 1. + (f.z - .5) * .22 + dot(f.xy, vec2(-.6, .7)) * .12;
     // where one petal lies over another the paint has pooled along its edge
     c *= 1. - .46 * smoothstep(.86, .99, abs(vSide)) * smoothstep(.1, .4, vAlong);
+    // the petals keep the deepest of it once the rest has run
+    c *= mix(1., .80, flood);
+    // in the bud there is only a promise of it, and what is left on the plant afterwards goes brown
+    vec3 bare = sheet(vWorld, f, px);
+    if (vDay < 140.) c = mix(bare * mix(vec3(1.), c / max(.001, max(c.r, max(c.g, c.b))), .22), c, smoothstep(145.8, 148.5, uGrown));
+    else if (vPhase < 50. && vDay < 165.) c = mix(c, bare * vec3(.72, .66, .58), smoothstep(162., 172., uGrown));
     o = vec4(c, 1.) * .95; return;
   }
   if (vKind == 9) {
@@ -151,6 +184,8 @@ void draw() {
     float born = smoothstep(0., .9, uGrown - vDay - q * 1.2) * (1. - smoothstep(84., 104., uGrown)); if (born <= 0.) discard;
     float grey = dot(uPigment, vec3(.4, .4, .2));
     vec3 wrong = mix(vec3(uPigment.r * .55 + grey * .5 + .10, grey * .75 + .14, uPigment.b * .30 + .05), uPigment, smoothstep(0., 1., vReach));
+    // tried with a nearly dry brush: a stain, not yet a colour
+    wrong = mix(wrong, vec3(dot(wrong, vec3(.4, .4, .2))) + .30, .62);
     vec3 c = mix(sheet(vWorld, f, px), wrong * (1.10 - .30 * fbm(vWorld * .5 + 2.)), .90 - .22 * smoothstep(rim * .8, 0., q));
     c *= 1. - .34 * smoothstep(rim - .12, rim - .01, q) - .12 * (f.z - .5);
     o = vec4(c, 1.) * body * born; return;
@@ -167,10 +202,10 @@ void draw() {
     float s = clamp(vSide / vHalf, -1., 1.);
     vec3 c = sheet(vWorld, f, px) * (vKind == 8 ? .92 : 1.03);
     float shade = smoothstep(-.35, 1., s);
-    if (vKind == 8) c *= mix(vec3(1.02, .66, .58), vec3(.74, .30, .27), smoothstep(-.2, 1., s)) * (.9 + .25 * fbm(vWorld * vec2(1.4)));
+    if (vKind == 8) c *= mix(vec3(1.0, .84, .78), vec3(.70, .50, .46), smoothstep(-.2, 1., s)) * (.9 + .25 * fbm(vWorld * vec2(1.4)));
     // the very tip, where a root grows, is stained with carmine: it is how it is done under a microscope
-    if (vKind == 4) { float q = length(vWorld - uTip); c = mix(c, c * mix(vec3(.93, .22, .20), vec3(.72, .10, .13), shade), (1. - smoothstep(.9, 2.9, q + (fbm(vWorld * 2.) - .45) * 1.2)) * .95); }
-    if (vKind == 5 && drawn) c = mix(c, c * mix(vec3(.80, .56, .44), GREEN * 1.12, smoothstep(uGround - 2., uGround + 9., vWorld.y)), .82 * smoothstep(0., .8, uGrown - vDay));
+    if (vKind == 4) { float q = length(vWorld - uTip); c = mix(c, c * mix(vec3(.93, .22, .20), vec3(.72, .10, .13), shade), (1. - smoothstep(.9, 2.9, q + (fbm(vWorld * 2.) - .45) * 1.2)) * .52); }
+    if (vKind == 5 && drawn) c = mix(c, c * mix(vec3(.84, .72, .64), GREEN * 1.08, smoothstep(uGround - 2., uGround + 9., vWorld.y)), .82 * smoothstep(0., .8, uGrown - vDay));
     float rows = asin(s) / 3.1416 + .5;
     float ink = 0.;
     if (vHalf > 1.6) {

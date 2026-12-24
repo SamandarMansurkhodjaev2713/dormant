@@ -92,6 +92,16 @@ export class Sound {
     this.burst(150, 2, 0.9, 0.22, open ? 0.5 : 0.36);
     this.burst(1900, 9, 0.12, 0.3, open ? 0.5 : 0.36);
   }
+  /** The coat of a dry seed giving way: two ticks and a creak. */
+  crack(): void {
+    this.burst(2900, 6, 0.35, 0.04);
+    this.burst(1700, 5, 0.4, 0.06, 0.07);
+    this.burst(420, 3, 0.35, 0.16, 0.08);
+  }
+  /** Five petals coming away from each other, one after another. */
+  open(): void {
+    for (let i = 0; i < 5; i++) this.burst(1300 + i * 260, 1.2, 0.05 + i * 0.008, 0.34, i * 0.46);
+  }
   tap(): void {
     this.burst(2300, 3, 0.3, 0.05);
     this.burst(320, 2, 0.4, 0.09);

@@ -18,12 +18,17 @@ import {
 import type { Accession, SeedName } from '../content/accessions';
 import type { Drawing } from '../drawing/pen';
 import { GROUND } from '../drawing/plant';
-import { type Act, moment, stage } from '../motion/acts';
+import { type Act, moment, ORDER, stage } from '../motion/acts';
 import { Ink } from './ink';
 import { FULL } from './chunks';
 import { Nursery, type Plant } from './nursery';
 import { background, layFibres, triangle } from './paper';
 import { SeedView } from './seed';
+
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 export interface Input {
   /** Position on the path, counted in acts. */
@@ -34,6 +39,8 @@ export interface Input {
   hand: { x: number; y: number; speed: number; on: boolean };
   /** Where the words are now, CSS pixels: centre and half size. The drawing stays off them. */
   words: { x: number; y: number; w: number; h: number; on: boolean };
+  /** The hand is held still on the seed, or on the bud. */
+  hold: 'seed' | 'bud' | undefined;
   reduced: boolean;
 }
 
@@ -41,6 +48,9 @@ const MAX_RATIO = 2;
 const TIP_DOWN: ReadonlySet<SeedName> = new Set(['linum', 'fagopyrum', 'adonis']);
 /** Seeds whose brush or awn makes them longer than they look. */
 const CLOSER: Partial<Record<SeedName, number>> = { centaurea: 0.74, triticum: 0.9 };
+/** Days on which the big flower opens, the same as in the drawing. */
+const OPENS = { from: 147.5, span: 8 };
+const FLOWER = ORDER.indexOf('flower');
 const AXIS = new Vector3(-0.86, 0.42, 0.29).normalize();
 
 /** Draws the sheet. Owns every buffer and texture on the page's one canvas. */
@@ -79,6 +89,9 @@ export class Stage {
     uTip: { value: new Vector2() },
     uQuiet: { value: new Vector4() },
     uHush: { value: 0 },
+    uOpen: { value: new Vector4() },
+    uBloom: { value: new Vector4() },
+    uDrain: { value: 999 },
   };
   private drawing: Drawing | undefined;
   /** Position on the path that is on screen now. */
@@ -92,6 +105,13 @@ export class Stage {
   private wind = { now: 0, speed: 0 };
   private push = { now: 0, speed: 0 };
   private drop = { t: 1, turn: 0 };
+  /** How warm the seed has got in the hand, and how far the flower has opened. Both 0 to 1. */
+  warm = 0;
+  bloom = 0;
+  /** The colour lies under the words now. */
+  flooded = false;
+  /** The name of the site stands on the dark wash. */
+  deep = false;
   private readonly nursery: Nursery;
   /** Share of full sharpness the picture is drawn at. The canvas itself never changes size for it. */
   private share = { now: 1, goal: 1, since: 0 };
@@ -178,6 +198,11 @@ export class Stage {
     // the root comes out by the scar where the seed hung, so that side lies down
     this.hero.rotation.set(-1.18, 0.22, TIP_DOWN.has(seed.name) ? 0.1 : 0.1 + Math.PI, 'ZXY');
     this.rest.copy(this.hero.quaternion);
+    this.seed.lay(this.rest);
+    const { flower, flowerSize } = drawing.marks;
+    this.u.uOpen.value.set(flower[0], flower[1] - 3, OPENS.from, OPENS.span);
+    this.u.uBloom.value.set(flower[0], flower[1], flowerSize, 0);
+    this.warm = 0;
     this.compose();
   }
   /** Sweeps the seed off the sheet, and answers when it is out of sight. */
@@ -216,6 +241,7 @@ export class Stage {
         this.drawing.marks,
         this.seed.reach * (CLOSER[this.drawing.seed] ?? 1),
         this.canvas.clientWidth / this.canvas.clientHeight,
+        this.canvas.clientHeight,
       );
   }
 
@@ -247,8 +273,10 @@ export class Stage {
         : this.time + (input.time - this.time) * (1 - Math.exp(-step * 9));
     if (Math.abs(this.time - input.time) < 1e-4) this.time = input.time;
     this.started = true;
-    const now = moment(this.acts, input.reduced ? Math.floor(this.time) + 0.79 : this.time);
-    const { shot } = now;
+    const plan = moment(this.acts, input.reduced ? Math.floor(this.time) + 0.79 : this.time);
+    const { shot } = plan;
+    this.wake(step, input);
+    const now = { ...plan, grown: this.unfold(step, plan.grown, shot, input) };
     this.soften(step, dt, input);
     const { now: share } = this.share;
     const res = this.u.uRes.value.set(
@@ -260,6 +288,8 @@ export class Stage {
     this.u.uView.value.set(shot.x, shot.y, px, shot.roll);
     this.u.uTone.value.setRGB(...now.tone);
     this.u.uFlood.value = now.flood;
+    this.sky = { y: shot.y, h: shot.h, flood: now.flood };
+    this.deep = this.washed(34);
     this.u.uAir.value.set(now.air[0], input.reduced ? 0 : now.air[1], 0);
     this.u.uGrown.value = now.grown;
     this.u.uInked.value = input.inked;
@@ -321,6 +351,10 @@ export class Stage {
           lift,
           focus: reach * (0.98 + 0.1 * Math.sin(this.clock * 0.42)),
           blur: macro * 0.1,
+          rime: this.time > 5 ? 0 : 1 - smooth(0.8, 1.3, this.time),
+          crack:
+            this.time > 5 ? 0 : Math.max(smooth(0.72, 1, this.warm), smooth(1.02, 1.3, this.time)),
+          warmth: { ...this.palm, reach: this.warm ** 0.8 * this.seed.reach * 3.4 },
         },
         seeds,
         res,
@@ -340,6 +374,69 @@ export class Stage {
       this.renderer.render(scene, this.camera);
     }
     return !input.reduced || this.time !== input.time;
+  }
+
+  private readonly palm = { x: 0, y: 0 };
+  /** A seed held in the hand takes the warmth in, and gives it back slowly when it is let go. */
+  private wake(step: number, input: Input): void {
+    if (this.time > 1.2) this.warm = 0;
+    else if (input.hold === 'seed') {
+      if (this.warm < 0.02) {
+        const { shot } = moment(this.acts, this.time);
+        const k = shot.h / this.canvas.clientHeight;
+        this.palm.x = shot.x + (input.hand.x - this.canvas.clientWidth / 2) * k;
+        this.palm.y = shot.y - (input.hand.y - this.canvas.clientHeight / 2) * k;
+      }
+      this.warm = input.reduced ? 1 : Math.min(1, this.warm + step / 1.7);
+      this.thawed = this.warm >= 1 ? 4 : 0;
+    } else {
+      // once it is awake it stays so for as long as the sheet needs to walk down after the root
+      this.thawed = Math.max(0, this.thawed - step);
+      if (!this.thawed) this.warm = Math.max(0, this.warm - step / 2.4);
+    }
+    // it breathes, faster as it warms, and shivers just before the coat gives
+    const beat = this.warm * (0.012 + 0.016 * Math.sin(this.clock * (3 + this.warm * 4)));
+    const shiver = smooth(0.6, 0.95, this.warm) * (1 - smooth(0.97, 1, this.warm));
+    this.hero.scale.setScalar(this.seed.reach * (1 + beat));
+    this.shake = shiver * Math.sin(this.clock * 61) * 0.012 * this.seed.reach;
+  }
+  private shake = 0;
+  private thawed = 0;
+
+  /**
+   * The flower keeps its own time. The hand opens it, or the scroll does when nobody has touched it,
+   * and it has always opened before it lets the petals go.
+   */
+  private unfold(
+    step: number,
+    grown: number,
+    shot: { y: number; h: number },
+    input: Input,
+  ): number {
+    const at = this.time - FLOWER;
+    if (at < 0.12) this.bloom = Math.max(0, this.bloom - step / 0.5);
+    else if (input.reduced) this.bloom = 1;
+    else if (at > 0.8) this.bloom = Math.min(1, this.bloom + step / 1.1);
+    else if (input.hold === 'bud' || at > 0.46 || this.bloom > 0.5)
+      this.bloom = Math.min(1, this.bloom + step / 4.4);
+    const { uBloom, uDrain } = this.u;
+    const run = smooth(0.56, 1, this.bloom);
+    const gone = smooth(0.84, 1.16, at);
+    uBloom.value.z = run ** 1.4 * shot.h * 2.3 - 12;
+    uBloom.value.w = run > 0 && gone < 1 ? 1 : 0;
+    uDrain.value = shot.y + shot.h * (0.62 - gone * 1.75);
+    this.flooded = run > 0.56 && gone < 0.34;
+    if (at < -0.2) return grown;
+    const { bloom } = this;
+    return at < 0.8 ? Math.min(grown, 146) + 13.5 * bloom : grown - 13.5 * (1 - bloom);
+  }
+
+  private sky = { y: 0, h: 10, flood: 99 };
+  /** Whether the dark wash is what lies behind this height of the window, in CSS pixels from its top. */
+  washed(top: number): boolean {
+    const { y, h, flood } = this.sky;
+    const at = y + h * (0.5 - top / this.canvas.clientHeight);
+    return at < GROUND - 0.4 && at > flood + 1.2;
   }
 
   /** Clears room for the words, and lets the old room fill up before it opens a new one. */
@@ -400,7 +497,7 @@ export class Stage {
     if (this.away > 0) this.away = Math.min(1, this.away + step / 0.32);
     const out = this.away ** 2 * this.seed.reach * 6;
     this.hero.position.set(
-      out,
+      out + this.shake,
       out * 0.35,
       this.seed.reach * 0.62 + this.lift() * this.seed.reach * 1.1,
     );

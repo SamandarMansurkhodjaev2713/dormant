@@ -152,6 +152,8 @@ html {
   background: var(--paper) url(/img/paper.webp) 0 0 / 420px;
 }
 .act {
+  /* its own box: the words reach out of it above and below, and must not drag it along */
+  display: flow-root;
   overflow-x: clip;
   min-height: calc(var(--len) * 100vh);
   min-height: calc(var(--len) * 100svh);
@@ -162,6 +164,7 @@ html {
 .act-soil {
   background: var(--soil);
   color: var(--chalk);
+  --on-wash: 1;
 }
 .say {
   position: sticky;
@@ -455,6 +458,36 @@ button.seal {
 .hand:active {
   cursor: grabbing;
 }
+.hand,
+.bud {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* pinned like the words, so the hand can stay on the flower while the sheet moves under it */
+.bud {
+  position: sticky;
+  z-index: 2;
+  top: 12vh;
+  display: block;
+  width: 58vw;
+  height: 80vh;
+  margin: -100vh 0 0 auto;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.heat {
+  display: inline-block;
+  min-width: 4.4em;
+  margin-right: 0.3em;
+  font:
+    italic 44px/1 Flora,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
 .tag {
   position: absolute;
   z-index: 3;
@@ -470,12 +503,15 @@ button.seal {
     italic 25px/1.2 Flora,
     serif;
 }
+.say > .hint {
+  margin: 0;
+}
 .hint {
   position: absolute;
   z-index: 2;
   left: 46vw;
-  top: calc(100svh - 62px);
-  font-size: 18px;
+  top: calc(100svh - 88px);
+  font-size: 21px;
   font-weight: 500;
 }
 .plain {
@@ -489,13 +525,11 @@ button.seal {
   text-decoration-thickness: 1px;
 }
 
-.live .tag,
-.live .hint {
+.live .tag {
   opacity: 0;
   transition: opacity 0.18s;
 }
-.live .on .tag,
-.live .on .hint {
+.live .on .tag {
   opacity: 1;
   transition: opacity 0.24s 0.1s;
 }
@@ -510,12 +544,46 @@ button.seal {
   );
   mask-clip: no-clip;
 }
-.live .act:not(.on) .say * {
+.live .act {
   pointer-events: none;
 }
-.live .late .tag,
-.live .late .hint {
+.live .act:not(.on) .say {
   opacity: 0;
+  transition: opacity 0s 0.22s;
+}
+.live .act:not(.on) :is(a, button) {
+  pointer-events: none;
+}
+.live :is(.hand, .bud, .tag button) {
+  pointer-events: auto;
+}
+.ask {
+  left: auto;
+  right: var(--edge);
+  font:
+    italic 29px/1.25 Flora,
+    serif;
+}
+.live .act.open .ask {
+  visibility: hidden;
+}
+.flood .act-flower,
+.flood .top {
+  color: #fff5f8;
+}
+.flood.pale .act-flower,
+.flood.pale .top {
+  color: var(--ink);
+}
+.top,
+.act-flower {
+  transition: color 0.35s;
+}
+.live .late .tag {
+  opacity: 0;
+}
+.live .late .hint {
+  visibility: hidden;
 }
 .live .act:not(.on) .say > * {
   --shown: 0%;
@@ -550,7 +618,10 @@ button.seal {
 }
 .live .on .figure mask path {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 0.62s cubic-bezier(0.5, 0.1, 0.3, 1) calc(0.35s + var(--i) * 0.5s);
+  transition: stroke-dashoffset 0.3s cubic-bezier(0.5, 0.1, 0.3, 1) calc(0.04s + var(--i) * 0.1s);
+}
+.live .swift .figure mask path {
+  transition: none;
 }
 
 .act-wait h2 {
@@ -876,7 +947,7 @@ li:nth-child(5) .packet {
   position: relative;
   z-index: 2;
   width: min(44vw, 640px);
-  padding: 96px var(--edge) 72px;
+  padding: 190px var(--edge) 72px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1009,7 +1080,7 @@ select:focus-visible {
 }
 .wall del {
   margin-right: 0.3em;
-  color: #5a6662;
+  color: #414c49;
 }
 .wall .hand1 {
   font:
@@ -1595,13 +1666,45 @@ select:focus-visible {
   .hand {
     inset: 70px 0 auto;
     width: 100%;
-    height: 42vh;
+    height: 46svh;
   }
   .tag {
     display: none;
   }
-  .hint {
-    display: none;
+  .top {
+    transition:
+      color 0.35s,
+      translate 0.4s cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  /* the name sits on a label of its own: here the drawing always passes behind it */
+  .top .word {
+    padding: 0 10px;
+    margin-left: -10px;
+    background: #e1e8e2;
+    color: var(--ink);
+    box-shadow: 0 1px 2px #14201d66;
+    rotate: 0.5deg;
+  }
+  .parked .top {
+    translate: 0 -110%;
+  }
+  .say > .hint {
+    position: static;
+    order: -1;
+    margin-bottom: 18px;
+    font-size: 18px;
+  }
+  .heat {
+    font-size: 30px;
+  }
+  .say > .ask {
+    margin-bottom: 4px;
+    font-size: 24px;
+  }
+  .bud {
+    top: 70px;
+    width: 100%;
+    height: 56svh;
   }
 }
 @media (max-width: 760px) {
@@ -1609,6 +1712,7 @@ select:focus-visible {
   .act-today {
     background: var(--soil);
     color: var(--chalk);
+    --on-wash: 1;
   }
   .act-stem .say,
   .act-today .say {
@@ -1620,10 +1724,10 @@ select:focus-visible {
     align-self: flex-start;
   }
   .act .day .figure {
-    height: 96px;
+    height: 80px;
   }
   .act-wait .day .figure {
-    height: 104px;
+    height: 92px;
   }
   .act-flower .day .figure,
   .act-bud .day .figure {
@@ -1638,10 +1742,14 @@ select:focus-visible {
     margin-right: 0;
   }
   .top {
-    gap: 20px;
+    gap: 12px;
+  }
+  .top .lang {
+    padding: 0 8px;
   }
   .pull span {
-    min-width: 88px;
+    min-width: 84px;
+    padding: 0 10px;
   }
   .word {
     order: 0;
@@ -1729,10 +1837,13 @@ select:focus-visible {
   .closing .wall,
   .care .wall {
     left: 50%;
-    width: 190vw;
+    width: 265vw;
+  }
+  .wall s {
+    font-size: 1.37cqw !important;
   }
   .front b {
-    font-size: 1.5cqw;
+    font-size: 1.6cqw !important;
   }
   .sign {
     width: 100%;
@@ -1746,6 +1857,7 @@ select:focus-visible {
     margin-top: 40px;
     --u: 11.5px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .bench li {
@@ -1755,7 +1867,7 @@ select:focus-visible {
   }
   .bench a {
     display: grid;
-    grid-template-columns: 112px 1fr;
+    grid-template-columns: 112px minmax(0, 1fr);
     align-items: center;
     gap: 16px;
     padding: 12px 0;
@@ -1875,5 +1987,49 @@ select:focus-visible {
 @media (hover: none) {
   .mouse {
     display: none;
+  }
+}
+
+/* short and narrow phones: the same scene with less air, never smaller than it can be read */
+@media (max-width: 760px) and (max-height: 760px) {
+  .say {
+    padding-bottom: 20px;
+  }
+  .say p {
+    margin-top: 0.7em;
+  }
+  h1 {
+    font-size: 31px;
+  }
+  h2 {
+    font-size: 29px;
+  }
+  .say .lead,
+  .told {
+    font-size: 17px;
+    line-height: 1.38;
+  }
+  .when {
+    font-size: 21px;
+  }
+  .act .day .figure,
+  .act-wait .day .figure {
+    height: 62px;
+  }
+  .say > .hint {
+    margin-bottom: 8px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 379px) {
+  .word {
+    font-size: 24px;
+  }
+  .top {
+    gap: 8px;
+  }
+  .pull span {
+    min-width: 72px;
+    font-size: 19px;
   }
 }

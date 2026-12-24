@@ -17,19 +17,27 @@
 - **The drawing leaves room for words.** Botanical plates were often left unfinished near the caption. The shader does the same, so text never needs a panel behind it.
 - **No animation library.** Everything that moves on the sheet follows one number, and the drawer and the labels are CSS transitions, because those can be turned round halfway.
 
+## The one event
+
+You hold a seed until it wakes, and half a year later a bud opens under the same hand and its colour takes the whole sheet.
+
+For ten scenes the sheet is ink, pencil and a little grey green. Colour is held back on purpose, because it is needed once. The petals are real sheets in space: they stand rolled in the bud and come down one after another, about four seconds in all. Then the paint lets go of them and runs to the edges of the screen, pools, and drains away as the camera follows the falling petals down to the seed. A visitor who only scrolls sees the same thing: the flower opens by itself in the middle of its scene, and never leaves it closed.
+
+The beginning is the same gesture in a small key. The seed comes out of minus eighteen with rime on it. A hand held still melts the rime from the middle outwards, the thermometer climbs to plus twenty, the coat shivers and splits, and the root leaves through that split.
+
 ## Storyboard, computer
 
-1. The seed fills the right half, 1987 is written by hand.
+1. The seed lies under rime in the right half, 1987 is written by hand. Held, it thaws, breathes and splits.
 2. The wash runs down, the seed becomes an engraving, a root made of cells pushes out.
 3. One root tip, hairs, grains of sand.
 4. The seedling comes up bent double and straightens.
 5. Day 9: the end of the ink.
-6. A leaf across the whole screen, in pencil, with the green tried on it.
+6. A leaf across the whole screen, in pencil, with a few thin strokes of a test brush on it.
 7. A long way down: roots, stones, a worm, fungus threads with light in them.
-8. An almost empty sheet. Somebody mixes the colour of the flower on it: five dabs, the last one is right.
+8. An almost empty sheet. Somebody tries out brushes, and there is still no colour on it worth the name.
 9. A bud in rain, under cloud.
-10. The flower, larger than the screen, in its own colour.
-11. A dry capsule. What falls out of it is the real seed.
+10. The bud opens under the hand, and its colour floods everything.
+11. The colour drains, the petals drop past the lens, and a dry capsule is left. What falls out of it is the real seed.
 12. The vault wall. One drawer is open, and it closes with your name on it.
 
 ## Storyboard, phone

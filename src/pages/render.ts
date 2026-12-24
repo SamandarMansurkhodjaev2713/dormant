@@ -84,7 +84,7 @@ const LENGTH: Record<ActId, number> = {
   leaf: 1.7,
   wait: 1.5,
   bud: 1.6,
-  flower: 2,
+  flower: 2.7,
   again: 1.7,
 };
 
@@ -94,22 +94,25 @@ function act({ t }: Context, id: ActId): string {
   const open = `<section class="act act-${id}" id="${id}" style="--len:${LENGTH[id]}"${day ? ` data-day="${day}"` : ''}>`;
   if (id === 'seed') {
     const s = t.species[FIRST.seed];
-    return `${open}<div class="say"><h1>${put(t.acts.seed.title, { year: `<span class="year" data-live><b class="vh">${FIRST.year}</b>${numeral(FIRST.year)}</span>` })}</h1>
+    return `${open}<div class="say"><h1>${put(t.acts.seed.title, { year: `<span class="year" data-live><b class="vh"><i>${FIRST.year}</i></b>${numeral(FIRST.year)}</span>` })}</h1>
 <p class="lead">${t.acts.seed.text}</p>
-<p class="go">${seal(FILES.adopt, t.care)}</p></div>
+<p class="go">${seal(FILES.adopt, t.care)}</p><p class="hint"><b class="heat" aria-hidden="true">−18 °C</b> ${t.acts.seed.turn}</p></div>
 <button type="button" class="hand" aria-label="${t.acts.seed.turnLabel}"></button>
 <div class="tag"><p class="latin" lang="la" data-f="latin">${FIRST.latin}</p>
 <p><span data-f="name">${s.name}</span>, <span data-f="place">${s.place}</span></p>
 <p>${t.label.number} <span data-f="id">${FIRST.id}</span>, <span data-f="viable">${FIRST.viable}</span>% ${t.label.viable}</p>
-<p><button type="button" class="plain another">${t.acts.seed.another}</button></p></div>
-<p class="hint">${t.acts.seed.turn}</p></section>`;
+<p><button type="button" class="plain another">${t.acts.seed.another}</button></p></div></section>`;
   }
   const figure = day
-    ? `<p class="day"><span>${t.day}</span> <b class="vh">${day}</b>${numeral(day)}</p>`
+    ? `<p class="day"><span>${t.day}</span> <b class="vh"><i>${day}</i></b>${numeral(day)}</p>`
     : '';
+  const flower =
+    id === 'flower'
+      ? `<button type="button" class="bud" aria-label="${t.acts.flower.budLabel}"></button>`
+      : '';
   const go =
     id === 'wait' || id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
-  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p class="told"${id === 'again' ? ` data-live data-text="${a.text}"` : ''}>${put(a.text, { date: t.locale === 'ru-RU' ? 'через полгода' : 'next summer' })}</p>${day && id !== 'again' ? '<p class="when" data-live></p>' : ''}${go}</div></section>`;
+  return `${open}<div class="say">${figure}<h2>${a.title}</h2><p class="told"${id === 'again' ? ` data-live data-text="${a.text}"` : ''}>${put(a.text, { date: t.locale === 'ru-RU' ? 'через полгода' : 'next summer' })}</p>${day && id !== 'again' ? '<p class="when" data-live></p>' : ''}${go}${id === 'flower' ? `<p class="hint ask">${t.acts.flower.hold}</p>` : ''}</div>${flower}</section>`;
 }
 
 /** Names on the other drawers, written by different hands. Columns and rows count from the open one. */
@@ -202,7 +205,7 @@ ${cabinet(f.nobody)}</section>`;
 const vault = ({ t, root }: Context): string => {
   const v = t.vault;
   return `<section class="page aisle"><figure><img src="${root}img/aisle.webp" width="1920" height="1200" alt="" fetchpriority="high"></figure><div class="over"><h1>${v.title}</h1><p class="lead">${v.text}</p></div>
-<ul class="facts">${v.facts.map((f, i) => `<li><div class="amount"><p class="big"><b class="vh">${f.figure} ${f.unit}</b>${numeral(f.figure)}<span aria-hidden="true">${f.unit}</span></p><p>${f.text}</p></div>${i ? `<img src="${root}img/seed-${i === 1 ? 'faba' : 'campanula'}.webp" width="560" height="560" alt="" loading="lazy">` : ''}</li>`).join('')}</ul><p class="small">${v.source}</p></section>`;
+<ul class="facts">${v.facts.map((f, i) => `<li><div class="amount"><p class="big"><b class="vh"><i>${f.figure} ${f.unit}</i></b>${numeral(f.figure)}<span aria-hidden="true">${f.unit}</span></p><p>${f.text}</p></div>${i ? `<img src="${root}img/seed-${i === 1 ? 'faba' : 'campanula'}.webp" width="560" height="560" alt="" loading="lazy">` : ''}</li>`).join('')}</ul><p class="small">${v.source}</p></section>`;
 };
 
 const letters = ({ t, root }: Context): string => {

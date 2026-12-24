@@ -60,3 +60,15 @@ Every round was made on screenshots at 1440×900 and 390×844, not from memory o
 - **Typography.** Returned: the notes in italic were the hardest thing to read. They are 29 px in full ink, and a date never breaks over two lines.
 - **Motion.** Returned: labels of the old language faded over the new words and for a moment neither could be read. A label never fades now, it turns until only its edge is left.
 - **Layout, phone, Russian.** Returned: the menu card was cut by the edge of the screen.
+
+## Round 8. One event, one hand
+
+- **Creative direction.** Returned: the story had no summit, and colour turned up in four places before the flower. Green and carmine are quieter now, and the full pigment is held back for day 159. It comes once and takes the whole sheet.
+- **Product.** Returned: a visitor could read everything and touch nothing. The seed is frozen until a hand warms it, and the bud waits for the same hand. Both also open for people who only scroll or use a keyboard.
+- **WebGL.** Returned: the first rime hid the seed under snow, and the first crack was a cut from a knife. The rime sits on the tips of the warts, and the crack follows them.
+- **Illustration.** Returned: paint grew inside the petals as ragged holes. A petal is painted before it unrolls.
+- **WebGL.** Returned: the colour drained like flames. It sinks as one slack line and leaves a few thin runs behind it.
+- **Layout, phone.** Returned: roots, stones and leaves ran through the paragraphs. The drawing owns the top of the sheet and the words own the bottom, and nothing is drawn under them.
+- **Motion.** Returned: on a fast scroll the day number was still being written when the scene was over. It takes a third of a second, and somebody in a hurry gets it finished.
+- **Typography.** Returned: for a moment chalk words stood on white paper. Words wait for the ground they were written for.
+- **UX writing.** Returned: paragraphs explained the drawing next to them. Half of the sentences are gone.

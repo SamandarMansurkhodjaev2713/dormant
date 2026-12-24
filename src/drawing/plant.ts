@@ -171,7 +171,7 @@ export function draw(a: Accession, pressed = false): Drawing {
   const before = s.indices.length;
   soil(s, GROUND, tip);
   if (pressed) s.indices.length = before;
-  else palette(s, H * 0.52);
+  else palette(s, H * 0.52 - 19);
 
   const grass = a.leaf === 'grass';
   const cot = grass ? GROUND : 33;

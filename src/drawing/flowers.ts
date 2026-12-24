@@ -100,8 +100,11 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
           0.1 * v * v * u);
       return [x + X, y + Y * cos + z * sin];
     };
-    const start = g.from + (span * 0.3 * index) / c.count;
-    const end = start + span * 0.5;
+    // the big one opens under the hand, so its petals follow one another. The shader knows the same order
+    const turnOf = 0.5 - 0.4 * Math.sin(azimuth) + 0.1 * Math.cos(azimuth);
+    const start = g.from + (g.close ? span * 0.5 * turnOf : (span * 0.3 * index) / c.count);
+    const end = start + span * (g.close ? 0.3 : 0.5);
+    const phase = g.close ? 100 + azimuth : azimuth;
     const flex = 2.2 * k;
     const bands = 10;
     const rail = (v: number): Point[] => Array.from({ length: 15 }, (_, i) => place(i / 14, v));
@@ -113,8 +116,14 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
           rail(v0),
           rail(v1),
           kind === Kind.Paper
-            ? { from: start, to: start + span * 0.2, kind, flex, phase: azimuth }
-            : { from: start + span * 0.15, to: end, kind, flex, phase: azimuth },
+            ? { from: start, to: start + span * (g.close ? 0.1 : 0.2), kind, flex, phase }
+            : {
+                from: start + (g.close ? 0.02 : span * 0.15),
+                to: g.close ? start + span * 0.1 + 0.02 : end,
+                kind,
+                flex,
+                phase,
+              },
           [v0, v1],
         );
       }
@@ -131,7 +140,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
       s.stroke(
         line,
         (g.close ? 0.085 : 0.13) * Math.sqrt(k),
-        { from: start + span * 0.12, to: end, flex, phase: azimuth, root: a, tip: b },
+        { from: start + span * 0.12, to: end, flex, phase, root: a, tip: b },
         0.1,
       );
       if (g.close && i % 2) {
@@ -143,7 +152,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
             from: start + span * 0.2,
             to: end + span * 0.1,
             flex,
-            phase: azimuth,
+            phase,
             root: p,
             tip: p + 0.27,
           },
@@ -162,7 +171,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
               from: end - span * 0.05,
               to: end + span * 0.1,
               flex,
-              phase: azimuth,
+              phase,
               root: u,
               tip: u + 0.03,
             },
@@ -180,7 +189,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
           place(u + 0.015, side * (0.6 + r() * 0.2)),
         ],
         0.14 * Math.sqrt(k),
-        { from: start + span * 0.2, to: end + span * 0.05, flex, phase: azimuth, root: u, tip: u },
+        { from: start + span * 0.2, to: end + span * 0.05, flex, phase, root: u, tip: u },
         0.1,
       );
     }
@@ -189,7 +198,7 @@ function corolla(s: Sheet, x: number, y: number, k: number, c: Corolla, g: Bloom
     s.stroke(
       outline,
       0.2 * Math.sqrt(k),
-      { from: start, to: end, flex, phase: azimuth, root: 0.6, tip: 1 },
+      { from: start, to: g.close ? start + span * 0.1 : end, flex, phase, root: 0.6, tip: 1 },
       0.5,
     );
   });

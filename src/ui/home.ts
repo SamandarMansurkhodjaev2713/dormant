@@ -7,10 +7,32 @@ import { read, write } from '../state/store';
 import { Cabinet } from './cabinet';
 import { all, calm, one, put, root, words } from './dom';
 
+interface Room {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+  /** Written in chalk, so it needs the dark wash behind it. */
+  chalk: boolean;
+}
+
+/** Whether dark words stand better than white ones on a sheet full of this colour. */
+const bright = (hex: string): boolean => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(
+    (i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2,
+  );
+  return 0.21 * r + 0.72 * g + 0.07 * b > 0.24;
+};
+
 /** The sheet itself: ties scroll, hand and calendar to the drawing. */
 export class Home {
   private readonly canvas = one<HTMLCanvasElement>('canvas.sheet');
   private readonly acts = all('.act');
+  private readonly heat = one('.heat');
+  private readonly blossom = one('.act-flower');
+  private walk = 0;
+  private degrees = -18;
+  private awake = false;
   private plant = current();
   private stage: Stage | undefined;
   private tops: number[] = [];
@@ -24,11 +46,16 @@ export class Home {
   private covered = false;
   private held = false;
   private wall = Infinity;
+  private rooms: Room[] = [];
+  private seen = 0;
+  /** How far the last scroll event moved the page. */
+  private pace = 0;
   private readonly input: Input = {
     time: 0,
     inked: inkedDay(this.plant),
     hand: { x: 0, y: 0, speed: 0, on: false },
     words: { x: 0, y: 0, w: 0, h: 0, on: false },
+    hold: undefined,
     reduced: calm.matches,
   };
 
@@ -39,6 +66,8 @@ export class Home {
       scratch(speed: number): void;
       knock(open: boolean): void;
       tap(): void;
+      crack(): void;
+      open(): void;
     },
   ) {
     this.describe();
@@ -57,6 +86,7 @@ export class Home {
       this.wake();
     });
     this.hand();
+    this.bud();
     one('.another').addEventListener('click', () => void this.another());
     this.sign();
     this.scroll();
@@ -101,56 +131,96 @@ export class Home {
     this.tops = this.acts.map((a) => a.offsetTop);
     this.heights = this.acts.map((a) => a.offsetHeight);
     this.wall = one('.closing').offsetTop;
+    this.rooms = this.acts.map((a) => this.room(a));
+    this.clear(this.shown);
     this.scroll();
+  }
+
+  /** Where the words of an act stand once they are pinned. Read here, so scrolling never has to ask the page. */
+  private room(act: HTMLElement): Room {
+    let [l, t, r, b] = [Infinity, Infinity, 0, 0];
+    const say = one('.say', act);
+    const from = say.getBoundingClientRect();
+    for (const e of all('.say > *', act)) {
+      const q = e.getBoundingClientRect();
+      if (!q.width) continue;
+      l = Math.min(l, q.left);
+      t = Math.min(t, q.top - from.top);
+      r = Math.max(r, q.right);
+      b = Math.max(b, q.bottom - from.top);
+    }
+    // on a phone the words own the whole lower part of the sheet
+    if (this.screen.w < 760) [l, r] = [-40, this.screen.w + 40];
+    const chalk = getComputedStyle(act).getPropertyValue('--on-wash').trim() === '1';
+    return { l, t, r, b, chalk };
   }
 
   private scroll(): void {
     const y = scrollY + this.screen.h * 0.5;
     this.covered = scrollY >= this.wall;
-    document.documentElement.classList.toggle('steel', scrollY > this.wall - 60);
+    const { classList } = document.documentElement;
+    classList.toggle('steel', scrollY > this.wall - 60);
+    // on a phone the bar gets out of the way of the last form, and is back as soon as the page is pulled down
+    classList.toggle('parked', scrollY > this.wall + this.screen.h * 0.2 && scrollY >= this.seen);
+    this.pace = scrollY - this.seen;
+    this.seen = scrollY;
     let i = this.acts.length - 1;
     while (i > 0 && y < (this.tops[i] ?? 0)) i--;
     const local = Math.min(1, (y - (this.tops[i] ?? 0)) / (this.heights[i] ?? 1));
     // the first act starts in the middle of its hold: nothing to arrive from
     this.input.time = i + local;
-    // the first root is written about once the wash has reached the words
-    const from = i === 0 ? 0 : i === 1 ? (this.screen.w < 760 ? 0.36 : 0.45) : 0.1;
-    // the last words leave before their line runs into the name at the top
-    const till = i === 0 ? 2 : i === this.acts.length - 1 ? 0.78 : 0.9;
-    const on = local >= from && local < till ? i : i === 1 && local < 0.24 ? 0 : -1;
     this.acts[0]?.classList.toggle('late', i > 0 || local > 0.8);
-    // the page corners sit on the wash for a while
-    document.documentElement.classList.toggle(
-      'deep',
-      (this.input.time > 1.36 && this.input.time < 3) ||
-        (this.input.time > 5.98 && this.input.time < 6.98),
-    );
-    if (on !== this.shown) {
-      this.acts.forEach((a, k) => a.classList.toggle('on', k === on));
-      this.shown = on;
-      this.clear(on);
-    }
+    this.cue();
     this.wake();
   }
 
-  /** Tells the drawing where the words of this act stand. They are pinned, so once is enough. */
+  /**
+   * Which words are up. An act has its own part of the scroll, and its words also wait for the ground they
+   * are written for: chalk needs the wash behind it, ink needs paper.
+   */
+  private cue(): void {
+    const i = Math.min(this.acts.length - 1, Math.floor(this.input.time));
+    const local = this.input.time - i;
+    // the last words leave before their line runs into the name at the top
+    const till = i === 0 ? 2 : i === this.acts.length - 1 ? 0.78 : 0.9;
+    let on = local < till && (i === 0 || local >= 0.1) ? i : -1;
+    // the wall of drawers comes up over the sheet: the words are gone before it touches them
+    if (this.wall - this.seen < (this.rooms[on]?.b ?? 0) + 24) on = -1;
+    if (on !== 1 && i === 1) on = 0;
+    if (on > 0 && !this.fits(on)) on = i === 1 && this.fits(0) ? 0 : -1;
+    else if (on === 0 && i === 1 && !this.fits(0)) on = -1;
+    // the first words are let go as soon as they start to rise over the seed
+    const slack = this.screen.h * (this.screen.w < 760 ? 0.03 : 0.25);
+    if (on === 0 && this.seen + this.screen.h > (this.heights[0] ?? 0) + slack) on = -1;
+    if (on === this.shown) return;
+    this.acts.forEach((a, k) => a.classList.toggle('on', k === on));
+    // somebody in a hurry gets the number already written
+    this.acts[on]?.classList.toggle('swift', Math.abs(this.pace) > this.screen.h * 0.06);
+    this.shown = on;
+    this.clear(on);
+  }
+  private fits(act: number): boolean {
+    const { stage } = this;
+    const room = this.rooms[act];
+    if (!stage || !room) return true;
+    return stage.washed(room.t - 12) === room.chalk && stage.washed(room.b + 12) === room.chalk;
+  }
+
+  /** Tells the drawing where the words of this act stand. */
   private clear(on: number): void {
     const { words } = this.input;
-    words.on = on > 0;
-    if (!words.on) return;
-    let [l, t, r, b] = [Infinity, Infinity, 0, 0];
-    for (const e of this.acts[on]?.querySelectorAll('.say > *') ?? []) {
-      const q = e.getBoundingClientRect();
-      if (!q.width) continue;
-      l = Math.min(l, q.left);
-      t = Math.min(t, q.top);
-      r = Math.max(r, q.right);
-      b = Math.max(b, q.bottom);
-    }
-    // on a phone the words own the whole lower part of the sheet
-    if (this.screen.w < 760) [l, r, b] = [-40, this.screen.w + 40, this.screen.h + 60];
-    const y = this.acts[on]?.querySelector('.say')?.getBoundingClientRect().top ?? 0;
-    Object.assign(words, { x: (l + r) / 2, y: (t + b) / 2 - y, w: (r - l) / 2, h: (b - t) / 2 });
+    const room = this.rooms[on];
+    words.on = on > 0 && Boolean(room);
+    if (!room || on < 1) return;
+    const phone = this.screen.w < 760;
+    const b = phone ? this.screen.h + 60 : room.b;
+    const t = phone ? room.t - 26 : room.t;
+    Object.assign(words, {
+      x: (room.l + room.r) / 2,
+      y: (t + b) / 2,
+      w: (room.r - room.l) / 2,
+      h: (b - t) / 2,
+    });
   }
 
   private point(e: PointerEvent): void {
@@ -164,32 +234,38 @@ export class Home {
     this.wake();
   }
 
-  /** Dragging turns the seed. A click, which is a drag that went nowhere, wakes it. */
+  /** Dragging turns the seed. Held still, it takes the warmth of the hand until the coat splits. */
   private hand(): void {
     const button = one<HTMLButtonElement>('.hand');
     let from: { x: number; y: number; moved: number } | undefined;
     button.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
       from = { x: e.clientX, y: e.clientY, moved: 0 };
       button.setPointerCapture(e.pointerId);
+      this.point(e);
+      this.input.hold = 'seed';
     });
     button.addEventListener('pointermove', (e) => {
       if (!from) return;
       const dx = e.clientX - from.x;
       const dy = e.clientY - from.y;
       from = { x: e.clientX, y: e.clientY, moved: from.moved + Math.abs(dx) + Math.abs(dy) };
+      if (from.moved > 14) this.input.hold = undefined;
+      if (from.moved < 6) return;
       this.stage?.turn(dx, dy);
       this.wake();
     });
-    const end = (): void => this.stage?.release();
+    const end = (): void => {
+      from = undefined;
+      this.input.hold = undefined;
+      this.stage?.release();
+    };
     button.addEventListener('pointerup', end);
-    button.addEventListener('pointercancel', () => {
-      from = undefined;
-      end();
-    });
-    button.addEventListener('click', () => {
-      const still = (from?.moved ?? 0) < 8;
-      from = undefined;
-      if (still) this.go(1);
+    button.addEventListener('pointercancel', end);
+    button.addEventListener('contextmenu', (e) => e.preventDefault());
+    // a key cannot be warm, so one press is enough
+    button.addEventListener('click', (e) => {
+      if (e.detail === 0) this.go(1);
     });
     button.addEventListener('keydown', (e) => {
       const way = {
@@ -206,9 +282,81 @@ export class Home {
     });
   }
 
-  private go(act: number): void {
-    const top = (this.tops[act] ?? 0) + (this.heights[act] ?? 0) * 0.62 - this.screen.h * 0.5;
-    scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
+  /** The bud opens while the hand is over it. A finger has to stay, a mouse only has to be there. */
+  private bud(): void {
+    const button = one<HTMLButtonElement>('.bud');
+    const hold = (on: boolean): void => {
+      this.input.hold = on ? 'bud' : undefined;
+      this.wake();
+    };
+    button.addEventListener('pointerdown', () => hold(true));
+    button.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') hold(true);
+    });
+    for (const e of ['pointerup', 'pointerleave', 'pointercancel'])
+      button.addEventListener(e, (at) => {
+        if (e !== 'pointerup' || (at as PointerEvent).pointerType !== 'mouse') hold(false);
+      });
+    button.addEventListener('contextmenu', (e) => e.preventDefault());
+    button.addEventListener('click', (e) => {
+      if (e.detail === 0) hold(true);
+    });
+    button.addEventListener('blur', () => hold(false));
+  }
+
+  /** One slow move down to an act, so that what happens on the way is seen. Any scroll of the visitor's ends it. */
+  private go(act: number, seconds = 2.8): void {
+    const top = (this.tops[act] ?? 0) + (this.heights[act] ?? 0) * 0.56 - this.screen.h * 0.5;
+    cancelAnimationFrame(this.walk);
+    if (calm.matches) {
+      scrollTo({ top, behavior: 'instant' });
+      return;
+    }
+    const from = scrollY;
+    const start = performance.now();
+    const stop = new AbortController();
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - start) / (seconds * 1000));
+      const k = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      scrollTo({ top: from + (top - from) * k, behavior: 'instant' });
+      if (t < 1) this.walk = requestAnimationFrame(step);
+      else stop.abort();
+    };
+    for (const e of ['wheel', 'touchmove', 'keydown'])
+      addEventListener(
+        e,
+        () => {
+          cancelAnimationFrame(this.walk);
+          stop.abort();
+        },
+        { passive: true, signal: stop.signal },
+      );
+    this.walk = requestAnimationFrame(step);
+  }
+
+  /** What the drawing has just done, told to the page: degrees, the crack, the colour under the words. */
+  private follow(stage: Stage): void {
+    this.cue();
+    const degrees = Math.round(-18 + 38 * stage.warm);
+    if (degrees !== this.degrees) {
+      this.degrees = degrees;
+      this.heat.textContent = `${degrees < 0 ? '\u2212' : '+'}${Math.abs(degrees)} °C`;
+    }
+    const awake = stage.warm >= 1;
+    if (awake && !this.awake) {
+      this.input.hold = undefined;
+      this.sound.crack();
+      navigator.vibrate?.([14, 40, 22]);
+      this.go(1);
+    }
+    this.awake = awake;
+    const open = stage.bloom > 0.06;
+    if (open !== this.blossom.classList.contains('open')) {
+      this.blossom.classList.toggle('open', open);
+      if (open) this.sound.open();
+    }
+    document.documentElement.classList.toggle('flood', stage.flooded);
+    document.documentElement.classList.toggle('deep', stage.deep);
   }
 
   private async another(): Promise<void> {
@@ -270,7 +418,8 @@ export class Home {
     fact('place', facts?.place ?? '');
     fact('id', a.id);
     fact('viable', String(a.viable));
-    one('.year').innerHTML = `<b class="vh">${a.year}</b>${numeral(a.year)}`;
+    document.documentElement.classList.toggle('pale', bright(a.pigment));
+    one('.year').innerHTML = `<b class="vh"><i>${a.year}</i></b>${numeral(a.year)}`;
     const first = firstDay(a);
     const inked = this.input.inked;
     const format = new Intl.DateTimeFormat(w.locale, { day: 'numeric', month: 'long' });
@@ -309,6 +458,7 @@ export class Home {
     const before = this.drawn;
     const more = this.stage?.frame(dt, this.input) ?? false;
     this.drawn = this.stage?.drawn ?? 0;
+    if (this.stage) this.follow(this.stage);
     this.sound.scratch(Math.min(1, Math.abs(this.drawn - before) * 6));
     this.input.hand.speed *= Math.exp(-dt * 7);
     this.running = more && !document.hidden && !this.covered && !this.held;

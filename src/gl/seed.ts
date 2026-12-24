@@ -20,9 +20,11 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  type Quaternion,
   RawShaderMaterial,
   Scene,
   Vector2,
+  Vector3,
   Vector4,
   WebGLRenderTarget,
   type IUniform,
@@ -31,6 +33,7 @@ import {
 } from 'three';
 import type { SeedName } from '../content/accessions';
 import { FULL, PAPER } from './chunks';
+import { Frost } from './frost';
 import { triangle } from './paper';
 import type { SeedData } from './seed-file';
 
@@ -166,6 +169,10 @@ export interface SeedPose {
   readonly lift: number;
   readonly focus: number;
   readonly blur: number;
+  readonly rime: number;
+  readonly crack: number;
+  /** Where the hand is and how far its warmth has gone, sheet units. */
+  readonly warmth: { x: number; y: number; reach: number };
 }
 
 /** The real seed, photographed under a macro lens and laid over the drawing. */
@@ -179,6 +186,7 @@ export class SeedView {
   private readonly env: Texture;
   private target: WebGLRenderTarget;
   private mesh: InstancedMesh | undefined;
+  private readonly frost: Frost;
   private readonly own: Record<string, IUniform>;
   private readonly pen: Record<string, IUniform> = {
     uEngrave: { value: 0 },
@@ -187,6 +195,13 @@ export class SeedView {
     uClear: { value: 0 },
     uFront: { value: new Vector4() },
     uGrit: { value: null },
+    /** Rime on the coat, and where a warm hand has already melted it: centre in sheet units, reach. */
+    uRime: { value: 0 },
+    uHandAt: { value: new Vector4() },
+    uCrack: { value: 0 },
+    /** Across the crack, and along it towards the root. */
+    uAcross: { value: new Vector3(1, 0, 0) },
+    uAlong: { value: new Vector3(0, -1, 0) },
   };
   reach = 2;
   private relief = 1;
@@ -238,11 +253,11 @@ export class SeedView {
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm;',
+          '#include <common>\nvarying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm; varying vec2 vAt; uniform float uCrack; uniform vec3 uAcross, uAlong;',
         )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvCoat = position; vCoatN = normal; vForm = normalMatrix * mat3(instanceMatrix) * normalize(position);',
+          '#include <begin_vertex>\nfloat q = dot(position, uAcross), down = smoothstep(-.35, .8, dot(position, uAlong)); transformed += uAcross * q / (abs(q) + .05) * uCrack * .055 * down; vAt = (instanceMatrix * vec4(position, 1.)).xy; vCoat = position; vCoatN = normal; vForm = normalMatrix * mat3(instanceMatrix) * normalize(position);',
         )
         // the file stores the square root of the colour
         .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb;');
@@ -250,7 +265,8 @@ export class SeedView {
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm;
+varying vec3 vCoat; varying vec3 vCoatN; varying vec3 vForm; varying vec2 vAt;
+uniform float uRime, uCrack; uniform vec4 uHandAt; uniform vec3 uAcross, uAlong;
 uniform float uEngrave, uCell, uTinted, uClear; uniform vec4 uFront; uniform sampler2D uGrit;
 float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) {
@@ -280,14 +296,25 @@ diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(1e-4)), vec3(1. + (stain - .5)
 diffuseColor.rgb *= 1. - freckle * .42 * vec3(.7, .9, 1.);
 float dust = smoothstep(.62, .86, n3(vCoat * 19. + 3.) * .6 + n3(vCoat * 5. + 11.) * .5) * (1.15 - cavity * .55) * (.08 + .92 * smoothstep(.1, .8, uFront.y * 45.));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .38, .32), dust * .17);
-roughnessFactor = mix(roughnessFactor, .95, dust * .7);`,
+roughnessFactor = mix(roughnessFactor, .95, dust * .7);
+// It has just come out of minus eighteen. Rime grows on whatever stands up, and the hand melts it from the middle outwards
+float rime = 0., wetness = 0.;
+if (uRime > 0.) {
+  float cold = smoothstep(uHandAt.z - .55, uHandAt.z + .25, distance(vAt, uHandAt.xy) + (patchy - .5) * .9);
+  float feather = n3(vCoat * 40. + 5.) * .34 + n3(vCoat * 66.) * .56 + n3(vCoat * 5.) * .5;
+  rime = uRime * cold * smoothstep(.80, 1.10, feather + (cavity - .72) * .80 + dot(normalize(vNormal), vec3(-.22, .5, .1)) * .30);
+  wetness = uRime * (1. - cold) * smoothstep(.0, .5, uHandAt.z);
+  float ice = step(.982, h3(floor(vCoat * 110.)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .89, .94) + ice * .8, rime * .86);
+  roughnessFactor = mix(mix(roughnessFactor, .9, rime), roughnessFactor * .55, wetness);
+}`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
 {
   // the relief of single coat cells, too fine for the mesh
-  float bump = (cells * .5 + grain + patchy * 1.4) * uFront.y;
+  float bump = (cells * .5 + grain + patchy * 1.4 + rime * .9) * uFront.y;
   vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), rx = cross(dy, normal), ry = cross(normal, dx);
   float det = dot(dx, rx);
   normal = normalize(abs(det) * normal - sign(det) * (dFdx(bump) * rx + dFdy(bump) * ry));
@@ -303,6 +330,18 @@ outgoingLight += vColor.rgb * pow(1. - facing, 3.) * .5;
 float wrap = saturate(dot(normalize(vNormal), normalize(vec3(-.5, .62, .6))) * .5 + .5);
 vec3 inner = pow(max(vColor.rgb, vec3(1e-4)), vec3(.62, .95, 1.25));
 outgoingLight += inner * uClear * (.34 * wrap * wrap + .62 * pow(1. - facing, 1.6) * (.35 + .65 * wrap)) * (.75 + .5 * patchy);
+// The coat splits towards the root: a ragged seam with a dry lip, and the pale food store under it
+float seam = 0.;
+if (uCrack > 0.) {
+  float off = dot(vCoat, uAcross) + (n3(vCoat * 3.4) - .5) * .20 + (n3(vCoat * 9.) - .5) * .11 + (n3(vCoat * 31.) - .5) * .035;
+  float reachNow = smoothstep(1.05 - uCrack * 1.45, 1.2 - uCrack * 1.45, dot(vCoat, uAlong)), wide = uCrack * .062 * reachNow * (.30 + .85 * smoothstep(-.2, .95, dot(vCoat, uAlong)));
+  seam = (1. - smoothstep(wide * .82, wide + .012, abs(off))) * step(.001, wide);
+  float deep = 1. - smoothstep(0., wide * .8 + .001, abs(off));
+  // the lit wall of the split is seen, the other one is in its own shadow
+  float wall = smoothstep(-wide, wide, off);
+  vec3 inside = mix(vec3(.030, .019, .013), vec3(.62, .50, .33) * (.30 + .60 * wrap) * (.45 + .9 * wall) * (.7 + .6 * grain), smoothstep(.12, .85, deep));
+  outgoingLight = mix(outgoingLight, inside, seam);
+}
 if (uEngrave > 0.) {
   // the same light, answered by a burin. A line swells where the coat turns from the lamp, breaks into dots
   // where the light lies on it, and rides up and over every bump, because the hand followed the form.
@@ -331,13 +370,15 @@ if (uEngrave > 0.) {
   vec3 paint = pow(hue, vec3(1.4)) * vec3(.52, .40, .29);
   float wet = uTinted * (.72 + .28 * smoothstep(.05, .7, shade)) * (.82 + .36 * patchy);
   vec3 wash = vec3(.80, .85, .795) * mix(vec3(1.), paint, min(1., wet)) * (1. - .46 * uTinted * shade);
-  vec3 cut = mix(wash, vec3(.022, .030, .026), ink);
+  vec3 cut = mix(mix(wash, vec3(.80, .85, .795), seam * .7), vec3(.022, .030, .026), max(ink * (1. - seam), seam * step(.5, 1. - abs(seam * 2. - 1.))));
   float front = uFront.x - length(vCoat - vec3(0., -.35, 0.)) + (g1.z - .5) * .7;
   outgoingLight = mix(outgoingLight, cut, smoothstep(-.05, .05, front));
 }
 #include <opaque_fragment>`,
         );
     };
+    this.frost = new Frost(this.env, this.pen);
+    this.scene.add(this.frost.mesh);
     this.lamp.castShadow = true;
     this.lamp.shadow.mapSize.set(1024, 1024);
     this.lamp.shadow.normalBias = 0.015;
@@ -376,6 +417,7 @@ if (uEngrave > 0.) {
     this.mesh.frustumCulled = false;
     this.mesh.count = 1;
     this.scene.add(this.mesh);
+    this.frost.grow(seed, this.samples > 2 ? 3600 : 2000);
   }
 
   resize(w: number, h: number): void {
@@ -386,6 +428,13 @@ if (uEngrave > 0.) {
     (this.own.uFull as IUniform<Vector2>).value.set(w, h);
     (this.own.uColor as IUniform).value = this.target.texture;
     (this.own.uDepth as IUniform).value = this.target.depthTexture;
+  }
+
+  /** Says how the seed lies: the crack opens across the view and runs down to where the root leaves. */
+  lay(turned: Quaternion): void {
+    const back = turned.clone().invert();
+    (this.pen.uAcross as IUniform<Vector3>).value.set(1, 0, 0).applyQuaternion(back);
+    (this.pen.uAlong as IUniform<Vector3>).value.set(0, -1, 0.35).normalize().applyQuaternion(back);
   }
 
   /** `seeds` are matrices in sheet units, the first `count` of them are drawn. */
@@ -400,6 +449,9 @@ if (uEngrave > 0.) {
       top = Math.max(top, s.position.z);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    const { mesh: ice } = this.frost;
+    ice.visible = pose.rime > 0.01 && seeds.length === 1;
+    if (ice.visible && seeds[0]) ice.matrix.copy(seeds[0].matrix);
     const D = pose.view.height * 2.5;
     camera.fov = (2 * Math.atan(0.2) * 180) / Math.PI;
     camera.aspect = res.x / res.y;
@@ -429,6 +481,10 @@ if (uEngrave > 0.) {
       0,
       0,
     );
+    (this.pen.uRime as IUniform).value = pose.rime;
+    (this.pen.uCrack as IUniform).value = pose.crack;
+    const { x, y, reach: melted } = pose.warmth;
+    (this.pen.uHandAt as IUniform<Vector4>).value.set(x, y, melted, 0);
     // about nine device pixels between lines, whatever the zoom
     (this.pen.uCell as IUniform).value = Math.min(
       46,
@@ -471,6 +527,7 @@ if (uEngrave > 0.) {
     this.target.depthTexture?.dispose();
     this.mesh?.geometry.dispose();
     this.mesh?.dispose();
+    this.frost.dispose();
     this.material.dispose();
     this.env.dispose();
     this.quad.geometry.dispose();

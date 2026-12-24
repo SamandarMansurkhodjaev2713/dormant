@@ -1,4 +1,4 @@
-import { all, calm, one, root } from './dom';
+import { all, one, root } from './dom';
 
 /** The menu: a vault drawer pulled out from the top edge. */
 export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => void): void {
@@ -38,7 +38,10 @@ export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => v
     box.classList.remove('out');
     pull.setAttribute('aria-expanded', 'false');
     knock(false);
-    if (calm.matches) box.close();
+    // shut before it had moved at all, there is no slide to wait for
+    void Promise.allSettled(moving.getAnimations().map((a) => a.finished)).then(() => {
+      if (box.open && !box.classList.contains('out')) box.close();
+    });
   };
   pull.addEventListener('click', open);
   one('.shut', box).addEventListener('click', shut);
@@ -48,9 +51,6 @@ export function drawer(sound: (on: boolean) => void, knock: (open: boolean) => v
   });
   box.addEventListener('click', (e) => {
     if (e.target === box) shut();
-  });
-  moving.addEventListener('transitionend', (e) => {
-    if (e.target === moving && !box.classList.contains('out')) box.close();
   });
   box.addEventListener('close', () => {
     box.inert = true;

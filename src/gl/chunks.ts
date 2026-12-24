@@ -10,6 +10,9 @@ uniform float uFlood;   // height the ink wash has run down to
 uniform float uSoft;    // how far the sheet is out of focus
 uniform float uTime;
 uniform vec3 uAir;      // cloud, rain, night
+uniform vec3 uPigment;  // colour of this plant's flower
+uniform vec4 uBloom;    // where that colour runs out from, how far it has run, and its weight
+uniform float uDrain;   // height it has drained down to
 
 vec2 toWorld(vec2 px) {
   vec2 q = (px - .5 * uRes) / uView.z;
@@ -33,11 +36,30 @@ vec3 fibre(vec2 w) {
   vec3 n = mix(far, near, close);
   return vec3((n.xy * 2. - 1.) * mix(.5, 1., close), n.z);
 }
+/* The one day in colour: the paint of the flower lets go of its petals and takes the whole sheet. */
+float floodAt(vec2 w, vec3 f) {
+  if (uBloom.w <= 0.) return 0.;
+  float slow = fbm(w * .075 + 3.) - .45, quick = fbm(w * .5) - .45;
+  float ring = uBloom.z - length((w - uBloom.xy) * vec2(1., 1.12)) + slow * 26. + quick * 3.4 + (f.z - .5) * .7;
+  // it sinks as one slack line, lower where the sheet is slack
+  float finger = noise(vec2(w.x * .05, 4.)) * 11. + noise(vec2(w.x * .19, 9.)) * 2.4 + quick * 1.3;
+  return smoothstep(-.35, .35, ring) * smoothstep(-.35, .35, uDrain - w.y + finger);
+}
+vec3 floodOn(vec3 c, vec2 w, vec3 f, float a) {
+  if (a <= 0.) return c;
+  // wet paint is never flat: it pools, it runs back into itself, and it settles between the fibres
+  float pool = fbm(w * .06 + 11.), back = fbm(w * .19 + vec2(7., 2.) + pool * 2.4);
+  vec3 p = uPigment * mix(1.16, .70, smoothstep(.22, .72, pool)) * (1. - .20 * smoothstep(.46, .54, back) * smoothstep(.62, .54, back));
+  p *= 1. + (f.z - .5) * .26 + dot(f.xy, vec2(-.6, .7)) * .12;
+  float rim = a * (1. - a) * 4.;
+  return mix(c, p, a * .97 * uBloom.w) * (1. - rim * .34);
+}
 vec3 sheet(vec2 w, vec3 f, vec2 px) {
   vec2 q = px / uRes - .5;
   float pool = 1.05 - .20 * dot(q - uLamp * .4, q - uLamp * .4) * 2.2;
   float ray = dot(f.xy, normalize(uLamp + vec2(-.7, .8)));
-  return uTone * pool * (1. + ray * .17 + (f.z - .5) * .05);
+  vec3 c = uTone * pool * (1. + ray * .17 + (f.z - .5) * .05);
+  return floodOn(c, w, f, floodAt(w, f)) * mix(1., pool, step(.001, uBloom.w) * .3);
 }
 float groundAt(float x) { return uGround + sin(x * .3) * .5 + sin(x * .071 + 1.) * .5; }
 float washAt(vec2 w, vec3 f) {
@@ -56,7 +78,8 @@ vec3 soilAt(vec2 w, vec3 f) {
   c *= 1. + (f.z - .5) * .34 + dot(f.xy, vec2(-.6, .7)) * .14;
   return c;
 }
-vec3 GREEN = vec3(.56, .72, .30);
+// everything before the flower is coloured so thinly that it hardly counts as colour
+vec3 GREEN = vec3(.66, .735, .555);
 vec3 GOUACHE = vec3(.87, .905, .875);
 vec3 INK = vec3(.062, .098, .090);
 vec3 LEAD = vec3(.335, .385, .372);
