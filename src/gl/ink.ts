@@ -123,10 +123,7 @@ float hush(vec2 px) {
   // lines stop short of the words by uneven amounts, and never run into them
   float torn = -noise(px / unit * .013) * 46. - noise(px / unit * .11) * 20.;
   float room = uHush * (1. - smoothstep(8. * unit, 26. * unit, d + torn * unit));
-  // and the corner where the name stands is left bare
-  vec2 c = max(vec2(px.x, uRes.y - px.y) / unit - vec2(150., 44.), 0.);
-  float head = 1. - smoothstep(14., 74., length(c * vec2(.8, 1.)) + torn * .5 + 10.);
-  return 1. - max(room * .96, head * .9);
+  return 1. - room * .96;
 }
 void draw() {
   if (vDay > uGrown) discard;
@@ -139,14 +136,14 @@ void draw() {
   float flood = floodAt(vWorld, f);
   // on wet colour the pen shows as a darker shade of it
   pen = mix(pen, uPigment * .20 + INK * .25, flood * .9);
-  float grain = drawn ? .93 + .07 * smoothstep(.1, .5, f.z) : smoothstep(.06, .52, f.z + .16) * .82;
+  float grain = drawn ? .93 + .07 * smoothstep(.1, .5, f.z) : smoothstep(.04, .46, f.z + .18) * .94;
 
   if (vKind == 1) {
     // a growing blade ends in a point, not in a cut
     float pace = length(vec2(dFdx(vDay), dFdy(vDay)));
     if (vDay + pace * uView.z * 7. * vSide * vSide > uGrown) discard;
     // a blade is a shallow trough: the light leaves it towards both edges
-    float turn = vSide * vSide * .15 + smoothstep(0., 1., vSide) * .07;
+    float turn = (vSide * vSide * .15 + smoothstep(0., 1., vSide) * .07) * (drawn ? 1. : 1.9);
     vec3 c = sheet(vWorld, f, px) * (1. - turn * (.5 + f.z));
     // what has really grown is coloured by hand, as plates used to be. A plan stays pencil
     float mottle = fbm(vWorld * .62 + 4.), wet = drawn ? smoothstep(.25, 1.6, uGrown - vDay) : 0.;

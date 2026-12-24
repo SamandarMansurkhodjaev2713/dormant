@@ -81,11 +81,11 @@ const LENGTH: Record<ActId, number> = {
   soil: 2.1,
   stem: 1.7,
   today: 1.9,
-  leaf: 1.7,
-  wait: 1.5,
-  bud: 1.6,
+  leaf: 1.6,
+  wait: 1.4,
+  bud: 1.4,
   flower: 2.7,
-  again: 1.7,
+  again: 2,
 };
 
 function act({ t }: Context, id: ActId): string {
@@ -110,12 +110,15 @@ function act({ t }: Context, id: ActId): string {
     id === 'flower'
       ? `<button type="button" class="bud" aria-label="${t.acts.flower.budLabel}"></button>`
       : '';
-  const go =
-    id === 'wait' || id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
+  // the invitation stands where the ink ends, and nowhere else between the first screen and the drawer
+  const go = id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
   return `${open}<div class="say">${figure}<h2>${a.title}</h2><p class="told"${id === 'again' ? ` data-live data-text="${a.text}"` : ''}>${put(a.text, { date: t.locale === 'ru-RU' ? 'через полгода' : 'next summer' })}</p>${day && id !== 'again' ? '<p class="when" data-live></p>' : ''}${go}${id === 'flower' ? `<p class="hint ask">${t.acts.flower.hold}</p>` : ''}</div>${flower}</section>`;
 }
 
-/** Names on the other drawers, written by different hands. Columns and rows count from the open one. */
+/**
+ * Names on the other drawers, written by different hands. They belong to the picture, so they are drawn by
+ * CSS and stay out of the text. Columns and rows count from the open one.
+ */
 const NEIGHBOURS = [
   [-1, 2, 0],
   [0, 2, 1],
@@ -132,7 +135,7 @@ const NEIGHBOURS = [
 ] as const;
 const neighbours = NEIGHBOURS.map(([x, y, i]) => {
   const a = ACCESSIONS[i] ?? FIRST;
-  return `<s style="--x:${x};--y:${y};--r:${((i * 37) % 5) - 2}" class="hand${i % 3}">${i % 4 === 1 ? a.latin : i % 4 === 3 ? `<del>${a.id}</del> ${a.viable}%` : `${a.id}${a.keeper ? ` ${a.keeper}` : ''}`}</s>`;
+  return `<s style="--x:${x};--y:${y};--r:${((i * 37) % 5) - 2}" class="hand${i % 3}" data-t="${i % 4 === 1 ? a.latin : i % 4 === 3 ? `${a.viable}%` : `${a.id}${a.keeper ? ` ${a.keeper}` : ''}`}">${i % 4 === 3 ? `<del data-t="${a.id}"></del>` : ''}</s>`;
 }).join('');
 /** The front is cut to its edges too: this puts it back over the open slot. */
 const PLATE = ((): string => {

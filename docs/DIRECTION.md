@@ -23,7 +23,11 @@ You hold a seed until it wakes, and half a year later a bud opens under the same
 
 For ten scenes the sheet is ink, pencil and a little grey green. Colour is held back on purpose, because it is needed once. The petals are real sheets in space: they stand rolled in the bud and come down one after another, about four seconds in all. Then the paint lets go of them and runs to the edges of the screen, pools, and drains away as the camera follows the falling petals down to the seed. A visitor who only scrolls sees the same thing: the flower opens by itself in the middle of its scene, and never leaves it closed.
 
-The beginning is the same gesture in a small key. The seed comes out of minus eighteen with rime on it. A hand held still melts the rime from the middle outwards, the thermometer climbs to plus twenty, the coat shivers and splits, and the root leaves through that split.
+The beginning is the same gesture in a small key. The seed comes out of minus eighteen under hoarfrost, several thousand needles of ice rooted in its coat. A hand held still melts them from the middle outwards, the thermometer climbs to plus twenty, the coat shivers and splits, and the root leaves through that split.
+
+## Where the invitation stands
+
+"Take it into care" appears three times and always says the same: under the first seed, on day 9 where the ink ends, and on the last drawer, where it becomes your name. The scenes between are for looking.
 
 ## Storyboard, computer
 
@@ -37,7 +41,7 @@ The beginning is the same gesture in a small key. The seed comes out of minus ei
 8. An almost empty sheet. Somebody tries out brushes, and there is still no colour on it worth the name.
 9. A bud in rain, under cloud.
 10. The bud opens under the hand, and its colour floods everything.
-11. The colour drains, the petals drop past the lens, and a dry capsule is left. What falls out of it is the real seed.
+11. The colour drains, the petals drop past the lens, and a dry capsule is left. Real seeds fall out of it, the lens goes down after the first one and stays with it: the sheet ends on the picture it began with.
 12. The vault wall. One drawer is open, and it closes with your name on it.
 
 ## Storyboard, phone

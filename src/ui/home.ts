@@ -141,7 +141,7 @@ export class Home {
     let [l, t, r, b] = [Infinity, Infinity, 0, 0];
     const say = one('.say', act);
     const from = say.getBoundingClientRect();
-    for (const e of all('.say > *', act)) {
+    for (const e of all('.say > :not(.hint)', act)) {
       const q = e.getBoundingClientRect();
       if (!q.width) continue;
       l = Math.min(l, q.left);
@@ -169,7 +169,7 @@ export class Home {
     const local = Math.min(1, (y - (this.tops[i] ?? 0)) / (this.heights[i] ?? 1));
     // the first act starts in the middle of its hold: nothing to arrive from
     this.input.time = i + local;
-    this.acts[0]?.classList.toggle('late', i > 0 || local > 0.8);
+    this.acts[0]?.classList.toggle('late', scrollY > this.screen.h * 0.06);
     this.cue();
     this.wake();
   }
@@ -181,17 +181,15 @@ export class Home {
   private cue(): void {
     const i = Math.min(this.acts.length - 1, Math.floor(this.input.time));
     const local = this.input.time - i;
-    // the last words leave before their line runs into the name at the top
-    const till = i === 0 ? 2 : i === this.acts.length - 1 ? 0.78 : 0.9;
-    let on = local < till && (i === 0 || local >= 0.1) ? i : -1;
+    const till = i === 0 ? 2 : 0.95;
+    let on = local < till && (i === 0 || local >= 0.05) ? i : -1;
     // the wall of drawers comes up over the sheet: the words are gone before it touches them
     if (this.wall - this.seen < (this.rooms[on]?.b ?? 0) + 24) on = -1;
     if (on !== 1 && i === 1) on = 0;
     if (on > 0 && !this.fits(on)) on = i === 1 && this.fits(0) ? 0 : -1;
     else if (on === 0 && i === 1 && !this.fits(0)) on = -1;
-    // the first words are let go as soon as they start to rise over the seed
-    const slack = this.screen.h * (this.screen.w < 760 ? 0.03 : 0.25);
-    if (on === 0 && this.seen + this.screen.h > (this.heights[0] ?? 0) + slack) on = -1;
+    // the first words are gone before the sheet carries them up over the seed
+    if (on === 0 && this.seen > (this.heights[0] ?? 0) - this.screen.h * 0.04) on = -1;
     if (on === this.shown) return;
     this.acts.forEach((a, k) => a.classList.toggle('on', k === on));
     // somebody in a hurry gets the number already written
@@ -356,7 +354,6 @@ export class Home {
       if (open) this.sound.open();
     }
     document.documentElement.classList.toggle('flood', stage.flooded);
-    document.documentElement.classList.toggle('deep', stage.deep);
   }
 
   private async another(): Promise<void> {

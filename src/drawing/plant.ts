@@ -378,6 +378,8 @@ export function draw(a: Accession, pressed = false): Drawing {
       flower: [throat[0], throat[1] + 3],
       flowerSize: a.flower === 'cluster' ? 26 : a.flower === 'ear' ? 40 : 22,
       head,
+      // where the first of the new seeds comes to lie: bare paper beside the capsule
+      rest: [head[0] - 13.5, head[1] - 19.5],
     },
   };
 }

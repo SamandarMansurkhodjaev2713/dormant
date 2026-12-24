@@ -121,9 +121,6 @@ button {
   align-items: center;
   min-height: 44px;
 }
-.live.deep .top {
-  color: var(--chalk);
-}
 .top .lang {
   padding: 0 12px;
   background: #e1e8e2;
@@ -134,15 +131,21 @@ button {
 [data-page]:not([data-page='home']) .top {
   position: absolute;
 }
-[data-page='vault'] .word {
-  color: var(--chalk);
-}
 .word {
   font:
     italic 30px/1 Flora,
     serif;
   text-decoration: none;
   margin-right: auto;
+}
+/* the name is a label too, like the two cards beside it: paint, soil and leaves pass behind them */
+.top .word {
+  padding: 0 14px;
+  margin-left: -14px;
+  background: #e1e8e2;
+  color: var(--ink);
+  box-shadow: 0 1px 2px #14201d66;
+  rotate: 0.4deg;
 }
 
 main {
@@ -567,15 +570,12 @@ button.seal {
 .live .act.open .ask {
   visibility: hidden;
 }
-.flood .act-flower,
-.flood .top {
+.flood .act-flower {
   color: #fff5f8;
 }
-.flood.pale .act-flower,
-.flood.pale .top {
+.flood.pale .act-flower {
   color: var(--ink);
 }
-.top,
 .act-flower {
   transition: color 0.35s;
 }
@@ -1077,6 +1077,10 @@ select:focus-visible {
     serif;
   white-space: nowrap;
   rotate: calc(var(--r) * 0.35deg);
+}
+.wall s::after,
+.wall del::before {
+  content: attr(data-t);
 }
 .wall del {
   margin-right: 0.3em;
@@ -1672,18 +1676,11 @@ select:focus-visible {
     display: none;
   }
   .top {
-    transition:
-      color 0.35s,
-      translate 0.4s cubic-bezier(0.3, 0, 0.1, 1);
+    transition: translate 0.4s cubic-bezier(0.3, 0, 0.1, 1);
   }
-  /* the name sits on a label of its own: here the drawing always passes behind it */
   .top .word {
     padding: 0 10px;
     margin-left: -10px;
-    background: #e1e8e2;
-    color: var(--ink);
-    box-shadow: 0 1px 2px #14201d66;
-    rotate: 0.5deg;
   }
   .parked .top {
     translate: 0 -110%;
@@ -1799,12 +1796,6 @@ select:focus-visible {
   }
   .shut .far {
     display: none;
-  }
-  .steel .word {
-    padding: 0 12px;
-    background: #e1e8e2;
-    color: var(--ink);
-    box-shadow: 0 1px 2px #14201d66;
   }
   .closing {
     background: var(--paper);

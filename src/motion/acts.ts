@@ -135,18 +135,25 @@ export function stage(m: Landmarks, reach: number, wide: number, tall: number): 
       [126, 129],
       [shot(bx - 15, by - 4, 40), shot(bx - 13.5, by, 36)],
       [shot(bx, by - 13, 52)],
-      { air: [0.3, 0.5], tone: [0.775, 0.815, 0.8] },
+      { air: [0.3, 1], tone: [0.775, 0.815, 0.8] },
     ),
     act(
       'flower',
       [146, 159.5],
       [shot(fx - petal * 0.76, fy + 1, petal * 2.2), shot(fx - petal * 0.65, fy + 1, petal * 1.86)],
-      [shot(fx, fy - petal * 0.75, petal * 3.7), shot(fx, fy - petal * 0.62, petal * 3.2)],
+      [shot(fx, fy - petal * 0.55, petal * 3), shot(fx, fy - petal * 0.62, petal * 3.2)],
       { tone: [0.885, 0.905, 0.878] },
     ),
-    act('again', [177.5, 190], [shot(hx - 15, hy - 8, 54)], [shot(hx, hy - 20, 68)], {
-      tone: [0.84, 0.868, 0.85],
-    }),
+    // the lens goes down after the first of the new seeds and stays with it: the sheet ends where it began
+    act(
+      'again',
+      [177.5, 190],
+      [shot(hx - 15, hy - 8, 54), shot(m.rest[0] - 1.9 * k * wide, m.rest[1] + 0.5 * k, 9.5 * k)],
+      [shot(hx, hy - 20, 68), shot(m.rest[0], m.rest[1] - (1.25 / wide) * k, (6.8 / wide) * k)],
+      {
+        tone: [0.84, 0.868, 0.85],
+      },
+    ),
   ];
 }
 type Pair2 = readonly [Shot, Shot?];
@@ -171,7 +178,10 @@ function travel(a: Shot, b: Shot, t: number): Shot {
   const h = Math.exp(mix(Math.log(a.h), Math.log(b.h), t));
   const share = Math.abs(a.h - b.h) / Math.max(a.h, b.h);
   const k = share > 0.02 ? mix(t, (h - a.h) / (b.h - a.h), Math.min(1, share * 1.6)) : t;
-  return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), h, roll: mix(a.roll, b.roll, t) };
+  // a long way between two details is seen from further back, so nobody asks what this is a part of
+  const far = Math.hypot(b.x - a.x, b.y - a.y) / Math.sqrt(a.h * b.h);
+  const rise = 1 + 0.95 * clamp((far - 0.35) / 0.5) * Math.sin(Math.PI * t) ** 2;
+  return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), h: h * rise, roll: mix(a.roll, b.roll, t) };
 }
 
 /** `time` counts acts: 2.5 is the middle of the third one. */

@@ -14,6 +14,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   Object3D,
+  OrthographicCamera,
   OneFactor,
   OneMinusSrcAlphaFactor,
   PCFShadowMap,
@@ -112,6 +113,7 @@ uniform sampler2D uColor, uDepth;
 uniform vec4 uLens;    // near, far, distance of the focal plane, strength in pixels
 uniform vec4 uShade;   // offset of the shadow in pixels, its softness, its weight
 uniform vec2 uFull;   // size of the buffer, the picture may fill only a part of it
+uniform vec2 uPart;   // that part
 out vec4 o;
 float depthAt(vec2 u) {
   float z = texture(uDepth, u).r;
@@ -132,27 +134,28 @@ void main() {
   if (uBlur.x > 0.) {
     float own = circle(depthAt(u)), spin = hash(px) * 6.28;
     sum = texture(uColor, u); total = 1.;
-    for (int i = 1; i < 44; i++) {
-      float r = sqrt(float(i) / 44.) * uBlur.y, a = float(i) * 2.39996 + spin;
+    for (int i = 1; i < 28; i++) {
+      float r = sqrt(float(i) / 28.) * uBlur.y, a = float(i) * 2.39996 + spin;
       vec2 q = u + vec2(cos(a), sin(a)) * r / uFull;
       float d = depthAt(q), c = circle(d), size = abs(c);
       if (c > own) size = min(size, max(abs(own), 0.) * 2. + 1.);
       float w = smoothstep(r - 1.5, r + 1.5, size + .8);
-      vec4 s = texture(uColor, min(q, uRes / uFull - .5 / uFull));
+      vec4 s = texture(uColor, min(q, uPart / uFull - .5 / uFull));
       sum += s * w * (1. + 1.5 * max(0., s.g - .7) * step(3., size)); total += w * (1. + 1.5 * max(0., s.g - .7) * step(3., size));
     }
     sum /= total;
   } else sum = texture(uColor, u);
   float shade = 0., near = 0.;
-  if (uShade.w > 0.) {
+  // under the seed itself nobody sees its shadow
+  if (uShade.w > 0. && sum.a < .995) {
     float spin = hash(px + 3.1) * 6.28;
-    for (int i = 0; i < 22; i++) {
-      float r = sqrt((float(i) + .5) / 22.), a = float(i) * 2.39996 + spin;
+    for (int i = 0; i < 16; i++) {
+      float r = sqrt((float(i) + .5) / 16.), a = float(i) * 2.39996 + spin;
       vec2 k = vec2(cos(a), sin(a)) * r;
       shade += texture(uColor, u + (k * uShade.z - uShade.xy) / uFull).a;
       near += texture(uColor, u + (k * uShade.z * .30 - uShade.xy * .22) / uFull).a;
     }
-    shade = shade / 22.; near /= 22.;
+    shade = shade / 16.; near /= 16.;
   }
   float dark = 1. - (1. - shade * .62) * (1. - near * .55);
   dark *= uShade.w;
@@ -161,6 +164,17 @@ void main() {
   float a = sum.a + (1. - sum.a) * dark;
   o = vec4(c * sum.a + fallen * (1. - sum.a) * dark, a);
 }`;
+
+/** Lays the finished photograph over the drawing, at whatever size it was taken. */
+const PRINT = /* glsl */ `
+precision highp float;
+uniform sampler2D uPhoto; uniform vec2 uFit;
+out vec4 o;
+void main() { o = texture(uPhoto, gl_FragCoord.xy * uFit); }`;
+
+/** Pixels per CSS pixel: a photograph is soft at the edges anyway, the engraving needs a little more. */
+const PHOTO = 1.5;
+const PLATE = 1.75;
 
 export interface SeedPose {
   readonly view: { x: number; y: number; height: number; roll: number };
@@ -188,6 +202,10 @@ export class SeedView {
   private mesh: InstancedMesh | undefined;
   private readonly frost: Frost;
   private readonly own: Record<string, IUniform>;
+  /** The photograph after the lens and with its shadow, and the pass that takes it. */
+  private photo: WebGLRenderTarget;
+  private readonly darkroom = new Scene();
+  private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly pen: Record<string, IUniform> = {
     uEngrave: { value: 0 },
     uCell: { value: 1 },
@@ -203,6 +221,11 @@ export class SeedView {
     uAcross: { value: new Vector3(1, 0, 0) },
     uAlong: { value: new Vector3(0, -1, 0) },
   };
+  private readonly print: Record<string, IUniform> = {
+    uPhoto: { value: null },
+    uFit: { value: new Vector2(1, 1) },
+  };
+  private readonly lens: Mesh<BufferGeometry, RawShaderMaterial>;
   reach = 2;
   private relief = 1;
 
@@ -215,6 +238,7 @@ export class SeedView {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.target = this.makeTarget(4, 4);
+    this.photo = this.makePhoto(4, 4);
     this.own = {
       uColor: { value: this.target.texture },
       uDepth: { value: this.target.depthTexture },
@@ -222,7 +246,22 @@ export class SeedView {
       uShade: { value: new Vector4() },
       uBlur: { value: new Vector4() },
       uFull: { value: new Vector2(4, 4) },
+      uPart: { value: new Vector2(4, 4) },
     };
+    const lens = new Mesh(
+      triangle(),
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { ...shared, ...this.own },
+        vertexShader: FULL,
+        fragmentShader: COMPOSITE,
+      }),
+    );
+    lens.frustumCulled = false;
+    this.darkroom.add(lens);
+    this.lens = lens;
     this.quad = new Mesh(
       triangle(),
       new RawShaderMaterial({
@@ -233,9 +272,9 @@ export class SeedView {
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneMinusSrcAlphaFactor,
-        uniforms: { ...shared, ...this.own },
+        uniforms: this.print,
         vertexShader: FULL,
-        fragmentShader: COMPOSITE,
+        fragmentShader: PRINT,
       }),
     );
     this.quad.frustumCulled = false;
@@ -396,12 +435,21 @@ if (uEngrave > 0.) {
     });
   }
 
+  private makePhoto(w: number, h: number): WebGLRenderTarget {
+    return new WebGLRenderTarget(w, h, {
+      type: HalfFloatType,
+      colorSpace: LinearSRGBColorSpace,
+      depthBuffer: false,
+    });
+  }
+
   load(seed: SeedData): void {
     if (this.mesh) {
       this.scene.remove(this.mesh);
       this.mesh.geometry.dispose();
       this.mesh.dispose();
     }
+    this.last = [];
     this.reach = seed.reach;
     this.relief = RELIEF[seed.name];
     (this.pen.uClear as IUniform).value = CLEAR[seed.name] ?? 0;
@@ -420,11 +468,18 @@ if (uEngrave > 0.) {
     this.frost.grow(seed, this.samples > 2 ? 3600 : 2000);
   }
 
-  resize(w: number, h: number): void {
+  /** Takes the size of the sheet, and keeps no more pixels than a photograph needs. */
+  resize(sheetW: number, sheetH: number, tall: number): void {
+    this.last = [];
+    const most = Math.min(1, (tall * PLATE) / sheetH);
+    const [w, h] = [Math.ceil(sheetW * most), Math.ceil(sheetH * most)];
     if (this.target.width === w && this.target.height === h) return;
     this.target.dispose();
     this.target.depthTexture?.dispose();
     this.target = this.makeTarget(w, h);
+    this.photo.dispose();
+    this.photo = this.makePhoto(w, h);
+    (this.print.uPhoto as IUniform).value = this.photo.texture;
     (this.own.uFull as IUniform<Vector2>).value.set(w, h);
     (this.own.uColor as IUniform).value = this.target.texture;
     (this.own.uDepth as IUniform).value = this.target.depthTexture;
@@ -438,9 +493,19 @@ if (uEngrave > 0.) {
   }
 
   /** `seeds` are matrices in sheet units, the first `count` of them are drawn. */
-  render(pose: SeedPose, seeds: readonly Object3D[], res: Vector2, lamp: Vector2): void {
+  render(
+    pose: SeedPose,
+    seeds: readonly Object3D[],
+    sheet: Vector2,
+    lamp: Vector2,
+    tall: number,
+  ): void {
     const { mesh, camera } = this;
     if (!mesh) return;
+    const share = Math.min(1, (tall * (pose.engrave > 0 ? PLATE : PHOTO)) / sheet.y);
+    const res = (this.own.uPart as IUniform<Vector2>).value;
+    res.set(Math.round(sheet.x * share), Math.round(sheet.y * share));
+    if (!this.changed(pose, seeds, sheet, lamp)) return;
     mesh.count = seeds.length;
     let top = 0;
     seeds.forEach((s, i) => {
@@ -506,20 +571,83 @@ if (uEngrave > 0.) {
       (1 - pose.engrave) / (1 + pose.lift * 0.7),
     );
     const keep = this.renderer.toneMapping;
-    this.target.viewport.set(0, 0, res.x, res.y);
-    this.target.scissor.set(0, 0, res.x, res.y);
-    this.target.scissorTest = true;
-    this.renderer.setRenderTarget(this.target);
     this.renderer.setClearColor(0, 0);
-    this.renderer.clear();
+    const { x: X, y: Y, z: W, w: H } = this.reachOnScreen(pose, seeds, res);
+    for (const t of [this.target, this.photo]) {
+      t.viewport.set(0, 0, res.x, res.y);
+      t.scissor.set(0, 0, res.x, res.y);
+      t.scissorTest = true;
+      this.renderer.setRenderTarget(t);
+      this.renderer.clear();
+    }
+    this.renderer.setRenderTarget(this.target);
     this.renderer.render(this.scene, camera);
+    this.photo.scissor.set(X, Y, W, H);
+    this.renderer.setRenderTarget(this.photo);
+    this.renderer.render(this.darkroom, this.flat);
+    (this.print.uFit as IUniform<Vector2>).value.set(
+      res.x / sheet.x / this.photo.width,
+      res.y / sheet.y / this.photo.height,
+    );
     this.renderer.setRenderTarget(null);
     this.renderer.toneMapping = keep;
   }
 
+  /** At rest the photograph already taken is good enough: only a change is worth another one. */
+  private changed(
+    { view, engrave, lift, focus, blur, rime, crack, warmth }: SeedPose,
+    seeds: readonly Object3D[],
+    res: Vector2,
+    lamp: Vector2,
+  ): boolean {
+    const now = [view.x, view.y, view.height, view.roll, engrave, lift, focus, blur, rime, crack];
+    now.push(warmth.x, warmth.y, warmth.reach, res.x, res.y, lamp.x, lamp.y);
+    for (const { position: p, quaternion: q, scale } of seeds)
+      now.push(p.x, p.y, p.z, q.x, q.y, q.z, q.w, scale.x);
+    const { last } = this;
+    if (now.length === last.length && now.every((v, i) => Math.abs(v - (last[i] ?? 0)) < 2e-4))
+      return false;
+    this.last = now;
+    return true;
+  }
+  private last: number[] = [];
+
+  /** The part of the frame the seeds and their shadows can touch: nothing else is worth a pixel shader. */
+  private reachOnScreen(pose: SeedPose, seeds: readonly Object3D[], res: Vector2): Vector4 {
+    const { x, y, height, roll } = pose.view;
+    const px = res.y / height;
+    const c = Math.cos(roll);
+    const s = Math.sin(roll);
+    const cast = this.reach * px * (1 + pose.lift);
+    let [l, b, r, t] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { position: p, scale } of seeds) {
+      const near = 1 / (1 - Math.min(0.8, Math.max(0, p.z) / (height * 2.5)));
+      const [dx, dy] = [(p.x - x) * px * near, (p.y - y) * px * near];
+      const X = res.x / 2 + c * dx + s * dy;
+      const Y = res.y / 2 - s * dx + c * dy;
+      const body = scale.x * px * near * 1.22 + 8;
+      l = Math.min(l, X - body - cast * 0.3);
+      r = Math.max(r, X + body + cast * 0.6);
+      b = Math.min(b, Y - body - cast * 0.65);
+      t = Math.max(t, Y + body + cast * 0.3);
+    }
+    l = Math.floor(Math.max(0, l));
+    b = Math.floor(Math.max(0, b));
+    return this.bounds.set(
+      l,
+      b,
+      Math.max(1, Math.ceil(Math.min(res.x, r)) - l),
+      Math.max(1, Math.ceil(Math.min(res.y, t)) - b),
+    );
+  }
+  private readonly bounds = new Vector4();
+
   /** Builds the shaders before the first frame that needs them. */
   async warm(): Promise<void> {
-    await this.renderer.compileAsync(this.scene, this.camera);
+    await Promise.all([
+      this.renderer.compileAsync(this.scene, this.camera),
+      this.renderer.compileAsync(this.darkroom, this.flat),
+    ]);
   }
 
   dispose(): void {
@@ -530,6 +658,9 @@ if (uEngrave > 0.) {
     this.frost.dispose();
     this.material.dispose();
     this.env.dispose();
+    this.photo.dispose();
+    this.lens.geometry.dispose();
+    this.lens.material.dispose();
     this.quad.geometry.dispose();
     this.quad.material.dispose();
   }

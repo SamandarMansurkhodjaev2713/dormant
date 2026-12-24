@@ -29,6 +29,8 @@ function needles(seed: SeedData, sheaves: number): BufferGeometry {
   const up = new Vector3();
   const at = new Vector3();
   const tip = new Vector3();
+  const over = new Vector3();
+  const corner = [new Vector3(), new Vector3(), new Vector3()] as const;
   const stride = Math.max(1, Math.floor(total / (sheaves * 4)));
   for (let v = 0; v < total; v += stride) {
     const raised = (color[v * 4 + 3] ?? 0) / 255;
@@ -48,14 +50,16 @@ function needles(seed: SeedData, sheaves: number): BufferGeometry {
       const long = (0.013 + 0.05 * dice(v + k * 13) ** 3) * (0.6 + 0.8 * drift);
       const wide = 0.0034 + long * 0.045;
       tip.copy(at).addScaledVector(up, long);
-      const ring = [0, 1, 2].map((i) =>
-        side
-          .clone()
-          .applyAxisAngle(up, (i * Math.PI * 2) / 3)
-          .multiplyScalar(wide)
-          .add(at)
-          .addScaledVector(out, -0.006),
-      );
+      over.crossVectors(up, side);
+      const foot = (i: 0 | 1 | 2): Vector3 => {
+        const turn = (i * Math.PI * 2) / 3;
+        return corner[i]
+          .copy(at)
+          .addScaledVector(out, -0.006)
+          .addScaledVector(side, Math.cos(turn) * wide)
+          .addScaledVector(over, Math.sin(turn) * wide);
+      };
+      const ring = [foot(0), foot(1), foot(2)];
       for (let i = 0; i < 3; i++)
         for (const p of [ring[i], ring[(i + 1) % 3], tip]) {
           if (!p) continue;

@@ -222,4 +222,5 @@ export interface Landmarks {
   readonly flower: Point;
   readonly flowerSize: number;
   readonly head: Point;
+  readonly rest: Point;
 }

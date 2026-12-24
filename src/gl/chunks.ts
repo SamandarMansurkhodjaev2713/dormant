@@ -82,7 +82,7 @@ vec3 soilAt(vec2 w, vec3 f) {
 vec3 GREEN = vec3(.66, .735, .555);
 vec3 GOUACHE = vec3(.87, .905, .875);
 vec3 INK = vec3(.062, .098, .090);
-vec3 LEAD = vec3(.335, .385, .372);
+vec3 LEAD = vec3(.262, .308, .297);
 `;
 
 export const FULL = /* glsl */ `

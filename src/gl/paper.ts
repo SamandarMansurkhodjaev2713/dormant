@@ -163,7 +163,7 @@ float rain(vec2 px, float s, float speed) {
   float col = floor(q.x); float r = hash(vec2(col, s));
   float y = fract(q.y * .22 + uTime * speed * (.7 + .6 * r) + r * 7.);
   float x = abs(fract(q.x) - .5 - (r - .5) * .6);
-  return smoothstep(.045, .012, x) * smoothstep(.0, .05, y) * smoothstep(.34 * r + .1, .0, y) * step(r, .55);
+  return smoothstep(.055, .02, x) * smoothstep(.0, .05, y) * smoothstep(.34 * r + .1, .0, y) * step(r, .55);
 }
 void main() {
   vec2 px = gl_FragCoord.xy, w = toWorld(px);
@@ -173,7 +173,7 @@ void main() {
     float cloud = smoothstep(.42, .74, fbm(w * vec2(.013, .024) + vec2(uTime * .006, 0.)) + .1);
     c *= 1. - uAir.x * cloud * (.55 + .3 * f.z);
   }
-  if (uAir.y > 0.) c = mix(c, INK, uAir.y * (.5 * rain(px, 34., .9) + .34 * rain(px + 91., 61., 1.2)) * (.5 + f.z));
+  if (uAir.y > 0.) c = mix(c, INK, uAir.y * (.62 * rain(px, 27., .9) + .42 * rain(px + 91., 49., 1.2)) * (.55 + .8 * f.z));
   // the wash dries with a darker rim, as watercolour does
   float rim = wash * (1. - wash) * 4.;
   c = mix(c, soilAt(w, f), wash) * (1. - rim * .30);

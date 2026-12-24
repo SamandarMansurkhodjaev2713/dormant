@@ -211,3 +211,30 @@ test('nothing is wider than the screen', async ({ page, isMobile }) => {
     }
   }
 });
+
+test('a seed held in the hand wakes, and the sheet walks after its root', async ({ page }) => {
+  await page.goto('./');
+  await alive(page);
+  test.skip(await page.locator('html.flat').isVisible(), 'no graphics card, nothing to hold');
+  await page.waitForTimeout(1500);
+  const box = await page.locator('.hand').boundingBox();
+  if (!box) throw new Error('nowhere to put the hand');
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await expect(page.locator('.heat')).toHaveText('+20 °C', { timeout: 15_000 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 10_000 }).toBeGreaterThan(300);
+});
+
+test('the words of every scene are written once the scroll stops', async ({ page }) => {
+  await page.goto('./');
+  await alive(page);
+  const ids = ['root', 'hair', 'stem', 'today', 'leaf', 'soil', 'wait', 'bud', 'flower', 'again'];
+  for (const id of ids) {
+    await page.evaluate((name) => {
+      const act = document.querySelector<HTMLElement>(`#${name}`);
+      if (act) scrollTo(0, act.offsetTop + act.offsetHeight * 0.55 - innerHeight / 2);
+    }, id);
+    await expect(page.locator(`#${id}`)).toHaveClass(/\bon\b/, { timeout: 15_000 });
+  }
+});

@@ -28,10 +28,8 @@ const shoot = (jobs) =>
     const canvas = document.createElement('canvas');
     document.body.append(canvas);
     let stage;
-    // the shader leaves the head of the sheet bare for the site's name: shot with room to spare, then cut
-    const HEAD = 160;
     for (const { name, seed, size, act, time, shot, day, inked, dry } of list) {
-      canvas.style.cssText = `position:fixed;left:0;top:0;width:${size[0]}px;height:${size[1] + (shot ? HEAD : 0)}px`;
+      canvas.style.cssText = `position:fixed;left:0;top:0;width:${size[0]}px;height:${size[1]}px`;
       stage ??= new Stage(canvas, root);
       stage.resize();
       const a = ACCESSIONS.find((one) => one.seed === seed);
@@ -42,7 +40,7 @@ const shoot = (jobs) =>
       if (shot) {
         const { marks } = stage.drawing;
         const [low, high] = [-140, marks.flower[1] + (seed === 'triticum' ? 66 : 34)];
-        const h = ((high - low) * (size[1] + HEAD)) / size[1];
+        const h = high - low;
         const at = { x: marks.flower[0] * 0.5, y: low + h / 2, h, roll: 0 };
         const still = {
           id: name,
@@ -67,8 +65,7 @@ const shoot = (jobs) =>
       const cut = document.createElement('canvas');
       cut.width = size[0];
       cut.height = size[1];
-      const skip = shot ? HEAD : 0;
-      cut.getContext('2d').drawImage(canvas, 0, skip, size[0], size[1], 0, 0, size[0], size[1]);
+      cut.getContext('2d').drawImage(canvas, 0, 0);
       out[name] = cut.toDataURL('image/webp', 0.8).split(',')[1];
     }
     return out;

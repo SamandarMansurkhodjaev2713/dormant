@@ -51,6 +51,18 @@ const CLOSER: Partial<Record<SeedName, number>> = { centaurea: 0.74, triticum: 0
 /** Days on which the big flower opens, the same as in the drawing. */
 const OPENS = { from: 147.5, span: 8 };
 const FLOWER = ORDER.indexOf('flower');
+/** The new seeds are a little larger than the one that slept for so long. */
+const GROWN = 1.12;
+/** Where the others come to lie around the first one, in seeds, and how far they are turned. */
+const LANDING = [
+  [0, 0, 0],
+  [-0.95, 2.5, 1.9],
+  [2.15, 1.5, 4.1],
+  [2.75, -0.95, 0.9],
+  [1.9, 3.6, 5.2],
+] as const;
+const TUMBLE = new Vector3(0.35, 0.25, 1).normalize();
+const TURNED = new Quaternion();
 const AXIS = new Vector3(-0.86, 0.42, 0.29).normalize();
 
 /** Draws the sheet. Owns every buffer and texture on the page's one canvas. */
@@ -110,8 +122,6 @@ export class Stage {
   bloom = 0;
   /** The colour lies under the words now. */
   flooded = false;
-  /** The name of the site stands on the dark wash. */
-  deep = false;
   private readonly nursery: Nursery;
   /** Share of full sharpness the picture is drawn at. The canvas itself never changes size for it. */
   private share = { now: 1, goal: 1, since: 0 };
@@ -164,7 +174,7 @@ export class Stage {
     this.ink = new Ink(uniforms);
     this.seed = new SeedView(this.renderer, uniforms, this.phone ? 2 : 4);
     this.scene.add(background(uniforms), this.ink.mesh, this.seed.quad);
-    for (let i = 0; i < 9; i++) this.falling.push(new Object3D());
+    for (let i = 0; i < LANDING.length; i++) this.falling.push(new Object3D());
     this.resize();
   }
 
@@ -231,7 +241,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const [W, H] = [this.canvas.width, this.canvas.height];
     this.small.setSize(W, H);
-    this.seed.resize(W, H);
+    this.seed.resize(W, H, h);
     this.compose();
   }
 
@@ -289,7 +299,6 @@ export class Stage {
     this.u.uTone.value.setRGB(...now.tone);
     this.u.uFlood.value = now.flood;
     this.sky = { y: shot.y, h: shot.h, flood: now.flood };
-    this.deep = this.washed(34);
     this.u.uAir.value.set(now.air[0], input.reduced ? 0 : now.air[1], 0);
     this.u.uGrown.value = now.grown;
     this.u.uInked.value = input.inked;
@@ -349,7 +358,7 @@ export class Stage {
           view: { x: shot.x, y: shot.y, height: shot.h, roll: shot.roll },
           engrave: this.time > 9 ? 0 : now.engrave,
           lift,
-          focus: reach * (0.98 + 0.1 * Math.sin(this.clock * 0.42)),
+          focus: reach * (this.time > 9 ? GROWN : 1) * 0.98,
           blur: macro * 0.1,
           rime: this.time > 5 ? 0 : 1 - smooth(0.8, 1.3, this.time),
           crack:
@@ -359,6 +368,7 @@ export class Stage {
         seeds,
         res,
         lamp,
+        this.canvas.clientHeight,
       );
     }
     if (share > 0.999) {
@@ -469,18 +479,26 @@ export class Stage {
   private seeds(step: number, grown: number, input: Input): Object3D[] {
     const { velocity } = this.spin;
     if (grown > 176 && this.drawing) {
-      const [hx, hy] = this.drawing.marks.head;
-      const size = this.seed.reach * 1.5;
+      const { head, rest } = this.drawing.marks;
+      const size = this.seed.reach * GROWN;
+      // out of the open capsule one after another, down in a curve, one short roll, and there they stay
       return this.falling.filter((o, i) => {
-        const t = (grown - 178 - i * 0.7) / 5.2;
+        const t = (grown - 177.8 - i * 0.55) / 3.4;
         if (t <= 0) return false;
-        const side = ((i * 37) % 10) / 10 - 0.5;
-        o.position.set(hx + side * (6 + t * 22), hy + 13 - t * t * 78, 3);
-        o.rotation.set(i * 1.7 + t * 7, i * 2.3 + t * 5, i + t * 3);
-        // on a phone the words are right below, so the seeds sink away before they reach them
-        const deep = this.phone ? Math.max(0, 1 - Math.max(0, t * t * 78 - 26) / 10) : 1;
-        o.scale.setScalar(size * Math.min(1, t * 6) * deep);
-        return deep > 0;
+        const [dx, dy, turn] = LANDING[i] ?? LANDING[0];
+        const [x, y] = [rest[0] + dx * size, rest[1] + dy * size];
+        const fall = Math.min(1, t / 0.8);
+        const roll = (1 - Math.min(1, t)) ** 2;
+        const top = head[1] + 13;
+        o.position.set(
+          head[0] + (x - head[0]) * fall - roll * size * 0.6 * Math.sign(x - head[0]),
+          top + (y - top) * fall * fall,
+          size * (0.62 + 1.6 * fall * (1 - fall)),
+        );
+        TURNED.setFromAxisAngle(TUMBLE, roll * 9 + turn);
+        o.quaternion.copy(this.rest).premultiply(TURNED);
+        o.scale.setScalar(size * Math.min(1, t * 6));
+        return true;
       });
     }
     if (this.drop.t < 1) {
@@ -517,16 +535,22 @@ export class Stage {
   /**
    * Trades sharpness for time, in its own buffer and slowly enough not to be noticed. It looks at the
    * worst tenth of the last ninety frames, moves at most once in two seconds, and comes back at rest.
+   * A card that is plainly too slow is not made to wait for that.
    */
+  private slow = 0;
   private soften(step: number, dt: number, input: Input): void {
     const { share } = this;
     share.since += step;
     this.costs[this.frames++ % 90] = dt;
-    if (share.since > 2 && this.frames >= 90) {
+    this.slow += (Math.min(dt, 0.05) - this.slow) * 0.08;
+    const least = Math.max(0.6, Math.min(1, 1.25 / this.renderer.getPixelRatio()));
+    if (share.since > 0.7 && this.frames > 20 && this.slow > 0.027 && share.goal > least) {
+      share.goal = Math.max(least, share.goal - 0.2);
+      share.since = 0;
+    } else if (share.since > 2 && this.frames >= 90) {
       const late = this.costs.toSorted()[80] ?? 0;
       const still = Math.abs(input.time - this.time) < 0.001;
       // a pen line has to stay a pen line: never below one and a quarter pixels to a point of the page
-      const least = Math.max(0.6, Math.min(1, 1.25 / this.renderer.getPixelRatio()));
       if (late > 0.0215 && late < 0.2 && share.goal - 0.1 >= least) share.goal -= 0.1;
       else if (still && late < 0.0125 && share.goal < 1) share.goal += 0.05;
       else return this.approach(step);

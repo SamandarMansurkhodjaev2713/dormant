@@ -72,3 +72,12 @@ Every round was made on screenshots at 1440×900 and 390×844, not from memory o
 - **Motion.** Returned: on a fast scroll the day number was still being written when the scene was over. It takes a third of a second, and somebody in a hurry gets it finished.
 - **Typography.** Returned: for a moment chalk words stood on white paper. Words wait for the ground they were written for.
 - **UX writing.** Returned: paragraphs explained the drawing next to them. Half of the sentences are gone.
+
+## Round 9. Between the scenes
+
+- **Direction.** Returned: halfway from one detail to the next the frame held a piece of stem and nothing said a piece of what. On a long way the lens pulls back now, so the whole plant is seen before the next detail.
+- **Perception.** Returned: too many screens in a row without a word. Words come with the camera and leave with it.
+- **Illustration.** Returned: pencil stems were pale and the rain on the bud could not be seen. The lead is softer and darker, the rain is rain.
+- **Direction.** Returned: the plant went to seed and the seeds were already gone when the wall came up. They lie down on the paper now, and the last frame is a real seed, as the first one was.
+- **Product.** Returned: the invitation came and went without a rule. It stands under the first seed, where the ink ends, and on the last drawer.
+- **Performance.** Returned: at rest the first screen of a large display ran at fifteen frames a second. The photograph of the seed is taken at its own size, only where the seed and its shadow are, and laid over the sheet in one step.
