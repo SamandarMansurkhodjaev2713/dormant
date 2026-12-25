@@ -248,7 +248,10 @@ void main() {
   if (uAir.y > 0.) c = mix(c, INK, uAir.y * hush(px) * (.62 * rain(px, 27., .9) + .42 * rain(px + 91., 49., 1.2)) * (.55 + .8 * f.z));
   // the wash dries with a darker rim, as watercolour does
   float rim = wash * (1. - wash) * 4.;
-  if (wash > .002) c = mix(c, soilAt(w, f), wash) * (1. - rim * .30);
+  if (wash > .002) {
+    vec3 soil = soilAt(w, f);
+    c = mix(c, mix(soil, vec3(.047, .078, .070), .74 * lee(px)), wash) * (1. - rim * .30);
+  }
   o = vec4(c, 1.);
 }`,
   });

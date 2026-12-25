@@ -55,8 +55,10 @@ blender -b -P art/vault.py -- aisle seal  # any shot, see the top of the file
 blender -b -P art/keep.py -- wall front    # the last screen
 blender -b -P art/pressed.py -- sheet     # the herbarium sheet
 python scripts/pack-art.py                # to public/img, with the Python inside Blender
+python scripts/far.py                     # the first blurred look of each seed, kept inside the page
 node scripts/paper.mjs                    # the tile of paper under every page
 node scripts/stills.mjs                   # plants and scenes, taken from the site itself
+node scripts/cover.mjs http://localhost:4173/  # the picture a messenger shows with a link
 ```
 
 ## Licence

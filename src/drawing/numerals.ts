@@ -4,9 +4,9 @@ import { at, type Point } from './pen';
 const HAND: Record<string, readonly (readonly Point[])[]> = {
   '-': [
     [
-      [14, 82],
-      [40, 74],
-      [66, 80],
+      [38, 82],
+      [56, 76],
+      [76, 80],
     ],
   ],
   0: [

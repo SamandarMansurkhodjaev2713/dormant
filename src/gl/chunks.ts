@@ -107,6 +107,12 @@ float hush(vec2 px) {
   float room = uHush * (1. - smoothstep(8. * unit, 26. * unit, d + torn * unit));
   return 1. - room * .96;
 }
+// where words are written over the soil the lamp does not reach it
+float lee(vec2 px) {
+  vec2 b = abs(px - uQuiet.xy) - uQuiet.zw;
+  float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.), unit = uRes.y * .001;
+  return uHush * (1. - smoothstep(-20. * unit, 120. * unit, d));
+}
 `;
 
 export const FULL = /* glsl */ `

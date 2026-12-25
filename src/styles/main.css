@@ -132,6 +132,15 @@ button {
   padding: calc(14px + env(safe-area-inset-top)) var(--edge) 0;
   pointer-events: none;
 }
+/* on the pages that scroll as text, the lines go under a strip of the same paper, not between the labels */
+html:not([data-page='home']) .top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -14px;
+  background: var(--paper) url(/img/paper.webp) 0 0 / 420px;
+  mask: linear-gradient(#000 calc(100% - 9px), #0000);
+}
 .top a {
   pointer-events: auto;
   display: inline-flex;
@@ -319,7 +328,7 @@ h2 {
 }
 .year .figure {
   height: 1.22em;
-  margin: -0.16em 0 -0.3em -0.04em;
+  margin: -0.16em -0.19em -0.3em -0.04em;
 }
 .when {
   font:
@@ -356,10 +365,13 @@ button.seal {
   content: '';
   position: absolute;
   inset: 0;
-  background: url(/img/seal.webp) center / 100%;
+  /* a drop of the same wax lies under the picture until that has come */
+  background:
+    url(/img/seal.webp) center / 100%,
+    radial-gradient(circle at 48% 50%, #1d423b 0 24%, #17342e 31%, #17342e00 34%);
 }
 .seal i::after {
-  background-image: url(/img/seal-soft.webp);
+  background: url(/img/seal-soft.webp) center / 100%;
   opacity: 0;
   transform: scale(0.9) rotate(-14deg);
   transition:
@@ -465,8 +477,8 @@ button.seal {
 .hand {
   position: absolute;
   z-index: 2;
-  top: 12vh;
-  right: 4vw;
+  top: calc(var(--y) - 37vh);
+  left: calc(var(--x) - 26vw);
   width: 52vw;
   height: 76vh;
   border: 0;
@@ -476,6 +488,28 @@ button.seal {
 }
 .hand:active {
   cursor: grabbing;
+}
+/* where it is touched the ice takes the warmth at once, and the thaw goes out from there */
+.hand::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--px, 50%) - 110px);
+  top: calc(var(--py, 50%) - 110px);
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffe2c4b8, #ffd3a45c 38%, #ffd3a400);
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 0.7s,
+    transform 0.7s;
+  pointer-events: none;
+}
+.warming .hand::before {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.09s, 0.5s;
 }
 /* the ring goes round the seed, not round the box the hand is caught in */
 .hand:focus-visible {
@@ -518,26 +552,32 @@ html:not(.live, .flat) .cold {
 .pose {
   pointer-events: none;
 }
-.pose img {
+.pose :is(i, img) {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  animation: focus 0.9s cubic-bezier(0.2, 0, 0.1, 1) backwards;
 }
-@keyframes focus {
-  from {
-    transform: scale(1.05);
-    filter: blur(7px);
-  }
+/* forty pixels of it are in the page itself, for the moment before its photograph has come */
+.pose i {
+  background: center / 100% 100%;
+  filter: blur(5px);
+}
+.near i {
+  visibility: hidden;
 }
 .live .pose {
   visibility: hidden;
   transition: visibility 0s 0.6s;
 }
 .flat .cold,
-.flat .pose,
-.lifted:not(.live) .pose {
+.flat .pose {
   display: none;
+}
+/* a seed taken from the bench comes over from its place there, and stays until the lens has it */
+.lifted:not(.live, .flat) .pose {
+  view-transition-name: seed;
 }
 html:not(.live, .flat) .cold {
   opacity: 1;
@@ -636,6 +676,14 @@ html:not(.live, .flat) .cold i {
   cursor: grab;
   touch-action: pan-y;
 }
+/* the minus of this face is as long as a dash in a sentence */
+.heat s {
+  display: inline-block;
+  margin-left: -0.36em;
+  text-decoration: none;
+  transform: scaleX(0.55);
+  transform-origin: 100% 50%;
+}
 .heat {
   display: inline-block;
   min-width: 4.4em;
@@ -648,6 +696,8 @@ html:not(.live, .flat) .cold i {
 .tag {
   position: absolute;
   z-index: 3;
+  /* its lines reach over the thermometer on a laptop: only the button in it is there for the hand */
+  pointer-events: none;
   right: var(--edge);
   top: calc(100svh - 176px);
   text-align: right;
@@ -682,6 +732,11 @@ html:not(.live, .flat) .cold i {
   text-underline-offset: 0.22em;
   text-decoration-thickness: 1px;
 }
+/* the pen presses harder on whatever is under the finger, before anything else has happened */
+:is(.plain, .foot a, .bench a):active {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
 
 .live .tag {
   opacity: 0;
@@ -712,7 +767,8 @@ html:not(.live, .flat) .cold i {
 .live .act:not(.on) :is(a, button) {
   pointer-events: none;
 }
-.live :is(.hand, .bud, .warm, .ask, .tag button),
+.tag button,
+.live :is(.hand, .bud, .warm, .ask),
 html:not(.flat) .act-seed :is(.hand, .warm) {
   pointer-events: auto;
 }
@@ -811,6 +867,17 @@ html:not(.flat) .act-seed :is(.hand, .warm) {
 }
 .live .act-seed .say {
   margin-block: 0 -100svh;
+}
+/* the seed starts at the middle of a wide window, and the first words end before it */
+@media (min-aspect-ratio: 1/1) {
+  .act-seed .say > .lead {
+    max-width: min(30rem, 42vw);
+  }
+}
+
+/* the words lie over the box the hand is caught in: on a short phone it reaches under the thermometer */
+.act-seed .say {
+  z-index: 3;
 }
 
 /* no WebGL: the same scenes as pictures */
@@ -1120,8 +1187,12 @@ html:not(.flat) .act-seed :is(.hand, .warm) {
   pointer-events: auto;
 }
 .packet:is(:hover, :focus-visible) {
-  transform: translateY(-2.2cqw) rotate(-0.4deg);
+  transform: translateY(-1cqw) rotate(-0.2deg);
   outline: 0;
+}
+.packet:active {
+  transform: translateY(0.5cqw);
+  transition-duration: 0.04s;
 }
 .packet span {
   position: absolute;
@@ -1506,6 +1577,12 @@ select:focus-visible {
   margin-top: 1.3em;
 }
 
+/* the words stop before the first row of seeds */
+@media (min-aspect-ratio: 1/1) and (min-width: 761px) {
+  .seeds > .lead {
+    max-width: min(34rem, 42vw);
+  }
+}
 .bench {
   position: relative;
   list-style: none;
@@ -1544,6 +1621,10 @@ select:focus-visible {
 .bench a:is(:hover, :focus-visible) img {
   transform: translateY(-8%) scale(max(1.12, calc(8.2 / var(--mm))));
   transform-origin: 50% 88%;
+}
+.bench a:active img {
+  transform: scale(1.02);
+  transition-duration: 0.06s;
 }
 .what {
   display: block;
@@ -1608,7 +1689,7 @@ select:focus-visible {
   margin-top: 1.2em;
   max-width: 34rem;
 }
-.care form .small {
+.care form .field :is(.small, .error) {
   margin-top: 6px;
 }
 .care .seal {
@@ -2541,8 +2622,38 @@ select:focus-visible {
 /* A drawer with a keeper. Nobody is offered the seed they already look after: the button gives way to a tag
    with their name and the wax, and every place that asked for a name now shows it */
 .tied,
-.keeps {
+.keeps,
+.held,
+.others {
   display: none;
+}
+/* Somebody else keeps this one: the page says so where the offer stood, and leads to a seed that is free */
+.taken .act .go,
+.taken .sign > :not(.others) {
+  display: none;
+}
+.taken :is(.held, .others) {
+  display: block;
+}
+.say > .held {
+  grid-row: 5;
+  margin-top: 24px;
+}
+.held .who {
+  font:
+    italic 400 29px/1.2 Flora,
+    serif;
+  min-height: 1.2em;
+}
+.held p {
+  margin: 0;
+}
+.others .held {
+  margin-top: 14px;
+}
+.held .free {
+  font-weight: 600;
+  text-decoration-thickness: 1.5px;
 }
 .kept :is(.act-seed, .act-today) .go,
 .kept .sign > :not(.keeps),

@@ -14,7 +14,13 @@ export interface SeedData {
 
 /** Reads the file written by scripts/pack-seeds.mjs. */
 export async function readSeed(root: string, name: SeedName, light: boolean): Promise<SeedData> {
-  const answer = await fetch(`${root}models/${name}${light ? '-s' : ''}.seed`);
+  const at = `${root}models/${name}${light ? '-s' : ''}.seed`;
+  let answer = await fetch(at);
+  // a server that stumbles is asked once more
+  if (answer.status >= 500) {
+    await new Promise((done) => setTimeout(done, 800));
+    answer = await fetch(at);
+  }
   if (!answer.ok) throw new Error(`seed ${name}: ${answer.status}`);
   const buffer = await answer.arrayBuffer();
   await MeshoptDecoder.ready;

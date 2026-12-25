@@ -61,7 +61,14 @@ const shoot = (jobs) =>
         time: time ?? act,
         inked: inked ?? 9,
         hand: { x: 0, y: 0, speed: 0, on: false },
-        words: { x: 0, y: 0, w: 0, h: 0, on: false },
+        // under the ground the pen keeps off the words on a picture too: white lines run through white letters
+        words: {
+          x: size[0] * 0.2,
+          y: size[1] * 0.4,
+          w: size[0] * 0.2,
+          h: size[1] * 0.36,
+          on: [1, 2, 6].includes(act) && !shot,
+        },
         led: false,
         reduced: true,
       };

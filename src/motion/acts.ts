@@ -77,8 +77,8 @@ export function stage(m: Landmarks, reach: number, room: Room): readonly Act[] {
     ? shot(0, -1.78 * k, Math.max(8.8, 4.3 / wide) * k)
     : shot(-0.21 * wide * size, -0.048 * size, size);
   const root = phone
-    ? shot(0, -2.4 * k, seed.h)
-    : shot(-0.188 * wide * size * 1.17, -0.2 * size * 1.17, size * 1.17);
+    ? shot(0, -3.5 * k, seed.h * 1.32)
+    : shot(-0.188 * wide * size * 1.3, -0.24 * size * 1.3, size * 1.3);
   /** Looks at the plant so that the soil begins below the last of the words, however low the window is. */
   const above = (x: number, h: number, line: number): Shot =>
     shot(x, m.ground + h * (Math.min(0.93, Math.max(line, room.above)) - 0.5), h);
@@ -113,7 +113,7 @@ export function stage(m: Landmarks, reach: number, room: Room): readonly Act[] {
   };
   return [
     act('seed', [1, 1], [seed], [seed], { flood: [dry, dry], engrave: [0, 0] }),
-    act('root', [1, 2.35], [seed, root], [seed, root], {
+    act('root', [1, 2], [seed, root], [seed, root], {
       flood: [dry, (phone ? -30 : -8.5) * k],
       engrave: [0, 1],
     }),
@@ -125,16 +125,16 @@ export function stage(m: Landmarks, reach: number, room: Room): readonly Act[] {
     ),
     act(
       'stem',
-      [3.9, 6.3],
+      [3.9, 5.6],
       [above(-12, 36, 0.833), above(-13, 46, 0.839)],
-      [shot(0, m.ground - 7, 52), shot(0, m.ground - 8.5, 62)],
+      [shot(0, m.ground - 15.6, 64), shot(0, m.ground - 16.2, 80)],
       { tone: [0.83, 0.872, 0.858] },
     ),
     act(
       'today',
       [6.6, 9],
       [above(-26, 92, 0.869), above(-27, 98, 0.872)],
-      [shot(0, m.ground - 8, 80), shot(0, m.ground - 8, 86)],
+      [shot(0, m.ground - 17.3, 108), shot(0, m.ground - 17.7, 118)],
     ),
     act(
       'leaf',

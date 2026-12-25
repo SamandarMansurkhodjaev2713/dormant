@@ -41,6 +41,8 @@ export class Home {
   private readonly shade = one('.shade');
   private dimmed = 0;
   private walk = 0;
+  /** Where the page has just put itself, so that a scroll that came from elsewhere is told from its own. */
+  private put = 0;
   private degrees = -18;
   private awake = false;
   private plant = current();
@@ -60,6 +62,9 @@ export class Home {
   private wall = Infinity;
   private rooms: Room[] = [];
   private seen = 0;
+  /** Nobody has scrolled for a moment. */
+  private rests = false;
+  private stop = 0;
   /** How far the last scroll event moved the page. */
   private pace = 0;
   /** Warms the seed to the end by itself. */
@@ -107,7 +112,14 @@ export class Home {
     });
     this.hand();
     this.bud();
-    one('.another').addEventListener('click', () => void this.another());
+    one('.another').addEventListener('click', () => void this.another(this.next()));
+    for (const e of all('.free'))
+      e.addEventListener('click', () => {
+        // it lies on the first sheet, wherever this was asked
+        scrollTo({ top: 0, behavior: 'instant' });
+        void this.another(this.next(true));
+        one('.another').focus({ preventScroll: true });
+      });
     this.sign();
     this.vault();
     // the button was pressed before this script had come
@@ -166,8 +178,6 @@ export class Home {
     // one frame drawn while nobody can see it: buffers and shadow shaders go to the card now
     stage.frame(0, this.input);
     this.stage = stage;
-    // a seed that has been brought from the bench comes down from there
-    if (read('lifted', false, 'sessionStorage') && !calm.matches && scrollY < 40) this.fall(stage);
     write('seen', true, 'sessionStorage');
     write('lifted', false, 'sessionStorage');
     this.swap('live');
@@ -180,9 +190,12 @@ export class Home {
     const at = this.stage?.seedAt();
     return at && !this.held ? { ...at, seed: this.plant.seed } : undefined;
   }
-  private next(): Accession {
-    const i = ACCESSIONS.findIndex((a) => a.id === this.plant.id);
-    return ACCESSIONS[(i + 1) % ACCESSIONS.length] ?? this.plant;
+  /** The seeds anybody can still take come first, and those of other keepers after them. */
+  private next(free = false): Accession {
+    const open = ACCESSIONS.filter((a) => a.state === 'free');
+    const row = free ? open : [...open, ...ACCESSIONS.filter((a) => a.state !== 'free')];
+    const i = row.findIndex((a) => a.id === this.plant.id);
+    return row[(i + 1) % row.length] ?? this.plant;
   }
 
   private fall(stage: Stage): void {
@@ -271,19 +284,28 @@ export class Home {
   private scroll(): void {
     if (!this.stage && scrollY > this.screen.h * 0.3 && performance.now() > PATIENCE * 0.3)
       this.swap('flat');
+    // the scroll bar was dragged, or the page was found by its address: nobody is led any more
+    if (this.input.led && Math.abs(scrollY - this.put) > 3) this.free();
     const y = scrollY + this.screen.h * 0.5;
     this.covered = scrollY >= this.wall;
     if (this.covered) this.sound.follow(VAULT, 0, 0);
     const { classList } = document.documentElement;
     classList.toggle('steel', scrollY > this.wall - 60);
     this.pace = scrollY - this.seen;
+    if (this.pace) {
+      this.rests = false;
+      clearTimeout(this.stop);
+      this.stop = window.setTimeout(() => {
+        this.rests = true;
+        this.cue();
+      }, 320);
+    }
     this.seen = scrollY;
     let i = this.acts.length - 1;
     while (i > 0 && y < (this.tops[i] ?? 0)) i--;
     const local = Math.min(1, (y - (this.tops[i] ?? 0)) / (this.heights[i] ?? 1));
     // the first act starts in the middle of its hold: nothing to arrive from
     this.input.time = i + local;
-    this.acts[0]?.classList.toggle('late', this.awake || scrollY > this.screen.h * 0.06);
     this.cue();
     this.wake();
   }
@@ -293,6 +315,11 @@ export class Home {
    * are written for: chalk needs the wash behind it, ink needs paper.
    */
   private cue(): void {
+    // the label of the seed is out of the way when it sets off, and back if the walk was stopped
+    this.acts[0]?.classList.toggle(
+      'late',
+      (this.awake && this.input.led) || this.seen > this.screen.h * 0.06,
+    );
     const i = Math.min(this.acts.length - 1, Math.floor(this.input.time));
     const local = this.input.time - i;
     const till = i === 0 ? 2 : 0.98;
@@ -308,6 +335,16 @@ export class Home {
     if (on === 0 && this.seen > (this.heights[0] ?? 0) - this.screen.h * 0.04) on = -1;
     // and they are gone at once when the seed sets off by itself
     if (on === 0 && this.input.led) on = -1;
+    // the hand has stopped between two scenes: the nearer words that can be read on this ground come up
+    if (on < 0 && this.rests && (this.stage?.dark ?? 0) < 0.3)
+      on =
+        (local < 0.5 ? [i, i - 1] : [i, i + 1]).find(
+          (k) =>
+            k > 0 &&
+            k < this.acts.length &&
+            this.wall - this.seen > (this.rooms[k]?.b ?? 0) + 24 &&
+            this.fits(k),
+        ) ?? -1;
     if (on === this.shown) return;
     this.acts.forEach((a, k) => a.classList.toggle('on', k === on));
     // somebody in a hurry gets the number already written
@@ -370,6 +407,9 @@ export class Home {
       button.setPointerCapture(e.pointerId);
       this.point(e);
       this.input.hold = 'seed';
+      // the breath of the hand is on the ice with the next picture, whatever the card is busy with
+      button.style.cssText = `--px:${e.offsetX}px;--py:${e.offsetY}px`;
+      document.documentElement.classList.add('warming');
     });
     button.addEventListener('pointermove', (e) => {
       if (!from) return;
@@ -387,14 +427,21 @@ export class Home {
       this.stage?.release();
       this.wake();
     };
-    button.addEventListener('pointerup', (e) =>
-      end(e.timeStamp - since < TAP || (this.stage?.warm ?? 0) > 0.45),
-    );
+    button.addEventListener('pointerup', (e) => {
+      const tapped = e.timeStamp - since < TAP;
+      if (this.awake && tapped && (from?.moved ?? 0) < 6) this.go(1);
+      end(tapped || (this.stage?.warm ?? 0) > 0.45);
+    });
     button.addEventListener('pointercancel', () => end(false));
     button.addEventListener('contextmenu', (e) => e.preventDefault());
     const whole = (): void => {
       const at = this.stage?.seedAt();
-      if (this.awake || (this.stage && !at)) return;
+      if (this.stage && !at) return;
+      // it has woken already and somebody stopped it on the way: the root is still to be seen
+      if (this.awake) {
+        this.go(1);
+        return;
+      }
       if (at) Object.assign(this.input.hand, { x: at.x, y: at.y });
       this.input.hold = 'seed';
       // pressed while the lens was still on its way: the page says it has heard, and begins as soon as it can
@@ -435,6 +482,10 @@ export class Home {
       since = e.timeStamp;
       tapped = false;
       hold(true);
+      // open already, it still gives under the finger and rustles
+      this.input.hand.on = true;
+      this.input.hand.speed = e.offsetX < button.clientWidth / 2 ? 1500 : -1500;
+      if (this.blossom.classList.contains('open')) this.sound.play('petals');
     });
     button.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'mouse') hold(true);
@@ -481,7 +532,8 @@ export class Home {
     const step = (now: number): void => {
       const t = Math.min(1, (now - start) / (seconds * 1000));
       const k = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-      scrollTo({ top: from + (top - from) * k, behavior: 'instant' });
+      this.put = from + (top - from) * k;
+      scrollTo({ top: this.put, behavior: 'instant' });
       this.walk = t < 1 ? requestAnimationFrame(step) : 0;
     };
     this.walk = requestAnimationFrame(step);
@@ -521,7 +573,8 @@ export class Home {
     const degrees = Math.round(-18 + 38 * stage.warm);
     if (degrees !== this.degrees) {
       this.degrees = degrees;
-      this.heat.textContent = `${degrees < 0 ? '\u2212' : '+'}${Math.abs(degrees)} °C`;
+      one('s', this.heat).textContent = degrees < 0 ? '\u2212' : '';
+      one('span', this.heat).textContent = `${degrees < 0 ? '' : '+'}${Math.abs(degrees)} °C`;
       this.warm.style.setProperty('--warm', stage.warm.toFixed(3));
     }
     const awake = stage.warm >= 1;
@@ -533,7 +586,6 @@ export class Home {
     }
     if (awake !== this.awake) {
       this.awake = awake;
-      // its label is out of the way before the seed sets off
       this.scroll();
     }
     if (stage.dark !== this.dimmed) {
@@ -549,9 +601,9 @@ export class Home {
     if (last) document.documentElement.classList.toggle('flood', stage.stained(last) === 'wet');
   }
 
-  private async another(): Promise<void> {
+  private async another(to: Accession): Promise<void> {
     const { stage } = this;
-    this.plant = this.next();
+    this.plant = to;
     choose(this.plant);
     this.input.inked = inkedDay(this.plant);
     // another drawer, and nobody has closed that one yet
@@ -587,7 +639,7 @@ export class Home {
     new IntersectionObserver(
       ([e]) => {
         if (!e || this.signed) return;
-        const kept = Boolean(care(this.plant));
+        const kept = this.taken || Boolean(care(this.plant));
         if (e.intersectionRatio > 0.5) {
           cabinet.seal(kept);
           if (kept) return;
@@ -602,6 +654,8 @@ export class Home {
     ).observe(last);
   }
   private signed = false;
+  /** Somebody else looks after this one. */
+  private taken = false;
   /** One thing at a time: the drawer is named and closed first, then it can be taken into care. */
   private turn(shut: boolean): void {
     this.signed = shut;
@@ -699,6 +753,12 @@ export class Home {
     }
     const kept = care(a);
     document.documentElement.classList.toggle('kept', Boolean(kept));
+    this.taken = a.state !== 'free' && !kept;
+    document.documentElement.classList.toggle('taken', this.taken);
+    for (const e of all('.who'))
+      e.textContent = put((a.state === 'kept' ? e.dataset.kept : e.dataset.busy) ?? '', {
+        by: a.keeper,
+      });
     const known = {
       name: kept?.name ?? '',
       day: inked,
@@ -706,7 +766,7 @@ export class Home {
     };
     // the labels that are being peeled off keep the words of the old language
     const sheet = one('main');
-    for (const e of all('[data-kept]', sheet)) {
+    for (const e of all('[data-kept]:not(.who)', sheet)) {
       const turned = e.closest('.act-today') ? inked > 9 : Boolean(kept);
       e.textContent = put((turned ? e.dataset.kept : e.dataset.text) ?? '', known);
     }
@@ -716,7 +776,7 @@ export class Home {
     const typed = one<HTMLInputElement>('.sign input').value || read('name', '');
     const line = one('.rests .shut-line');
     line.textContent = put(line.dataset.text ?? '', { name: typed.trim() });
-    this.cabinet.name(kept?.name ?? typed);
+    this.cabinet.name(kept?.name ?? (this.taken ? a.keeper : typed));
   }
 
   /** Stops the sheet while the drawer is over it, so the drawer has the whole frame to itself. */

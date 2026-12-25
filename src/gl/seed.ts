@@ -34,7 +34,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { SeedName } from '../content/accessions';
-import { FULL, PAPER } from './chunks';
+import { FULL, HUSH, PAPER } from './chunks';
 import { Frost } from './frost';
 import type { Rime } from './needles';
 import { triangle } from './paper';
@@ -170,9 +170,15 @@ void main() {
 /** Lays the finished photograph over the drawing, at whatever size it was taken. */
 const PRINT = /* glsl */ `
 precision highp float;
-uniform sampler2D uPhoto; uniform vec2 uFit;
+uniform sampler2D uPhoto; uniform vec2 uFit, uRes;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+${HUSH}
 out vec4 o;
-void main() { o = texture(uPhoto, gl_FragCoord.xy * uFit); }`;
+void main() { o = texture(uPhoto, gl_FragCoord.xy * uFit) * hush(gl_FragCoord.xy); }`;
 
 /** Pixels per CSS pixel: a photograph is soft at the edges anyway, the engraving needs a little more. */
 const PHOTO = 1.5;
@@ -274,7 +280,7 @@ export class SeedView {
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneMinusSrcAlphaFactor,
-        uniforms: this.print,
+        uniforms: { ...shared, ...this.print },
         vertexShader: FULL,
         fragmentShader: PRINT,
       }),

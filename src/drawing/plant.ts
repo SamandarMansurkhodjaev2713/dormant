@@ -8,7 +8,9 @@ import { soil } from './soil';
 export const GROUND = 13;
 const DEPTH: readonly (readonly [number, number])[] = [
   [1.02, 0.9],
-  [2, 7],
+  // on the second day it is about as long as the seed, then it runs
+  [2, 4.2],
+  [2.4, 8.4],
   [4, 16],
   [6, 25],
   [9, 37],
@@ -145,12 +147,16 @@ function roots(s: Sheet): { tip: Point; angle: number } {
       0.98 *
       (t > 0.9 ? Math.sqrt(Math.max(0, 1 - ((t - 0.9) / 0.1) ** 2)) : 1) *
       (0.86 + 0.14 * Math.sin(Math.min(1, t) * 2.6)),
-    { from: 2.05, to: 3.7, kind: Kind.Root },
+    { from: 2.4, to: 3.7, kind: Kind.Root },
   );
 
+  // cut finely, or the growing tip has a corner
+  const pieces = (line.length - 1) * 4;
+  const main = Array.from({ length: pieces + 1 }, (_, i) => at(line, i / pieces));
   s.body(
-    line,
-    (t) => Math.max(0.22, 1.55 * (1 - t) ** 0.75),
+    main,
+    // thicker only where it leaves the coat
+    (t) => Math.max(0.22, 1.02 * (1 - t) ** 0.6 + 0.34 * Math.exp(-t * 90)),
     { from: 1, to: 189, kind: Kind.Root },
     (t) => dayAt(0.9 + t * 115),
   );

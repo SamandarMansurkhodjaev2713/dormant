@@ -5,7 +5,8 @@ const cache = new Map<string, Promise<Document>>();
 const fetchPage = (href: string): Promise<Document> => {
   let page = cache.get(href);
   if (!page) {
-    page = fetch(href).then(async (r) => {
+    // a line that has gone quiet is not waited for: the click then opens the page the usual way
+    page = fetch(href, { signal: AbortSignal.timeout(5000) }).then(async (r) => {
       if (!r.ok) throw new Error(String(r.status));
       return new DOMParser().parseFromString(await r.text(), 'text/html');
     });
@@ -143,7 +144,10 @@ export function language(redescribe: () => void, peeled: () => void): void {
     // pressed twice before the first answer: one change is enough, and the last wish wins
     if (asked === href) return;
     asked = href;
-    const page = await fetchPage(href);
+    const page = await fetchPage(href).catch((e: unknown) => {
+      asked = '';
+      throw e;
+    });
     if (asked !== href) return;
     asked = '';
     pin(document);

@@ -16,7 +16,13 @@ export function adopt(sound: Sound): () => void {
   const send = one<HTMLButtonElement>('button[type=submit]', form);
   let finished: { id: string; name: string; to: string } | undefined;
 
-  field('seed').value = current().id;
+  const mine = current();
+  // whoever comes from a seed that is taken is offered one that is not
+  const start =
+    mine.state === 'free' || care(mine)
+      ? mine
+      : ACCESSIONS.find((a) => a.state === 'free' && !care(a));
+  field('seed').value = (start ?? mine).id;
   field('name').value = read('name', '');
   cabinet.name(field('name').value);
   const chosen = one<HTMLImageElement>('.chosen', form);
@@ -122,7 +128,6 @@ export function adopt(sound: Sound): () => void {
   });
 
   // who keeps this seed already finds the drawer shut, with the name on it. Otherwise it comes out for them
-  const mine = current();
   const kept = care(mine);
   if (kept) {
     finished = { id: mine.id, name: kept.name, to: '' };

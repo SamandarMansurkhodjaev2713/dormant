@@ -14,6 +14,7 @@ export const en = {
     'Dormant keeps rare plants as sleeping seeds at minus eighteen. Take one into your care for €8 a month and it grows on this sheet, one real day at a time.',
   other: { lang: 'ru', label: 'Русский' },
   skip: 'Skip to taking a seed into care',
+  cover: 'A frosted seed of corn cockle on a sheet of paper',
   menu: {
     open: 'Contents',
     close: 'Close',
@@ -43,7 +44,7 @@ export const en = {
     root: {
       day: 2,
       title: 'The root goes first.',
-      text: 'Straight down, looking for water. From above you would think nothing had happened.',
+      text: 'Straight down, looking for water. What has already happened is drawn in ink. What is still to come is in pencil.',
     },
     hair: {
       day: 4,
@@ -62,7 +63,7 @@ export const en = {
     today: {
       day: 9,
       title: 'This is as far as the ink goes.',
-      text: 'We sowed your sheet eight days before you came. The rest is a plan in pencil.',
+      text: 'In this demo your sheet was sown eight days ago, so there is something to see. The rest is still pencil.',
       passedTitle: 'Its first true leaves.',
       passed: 'Your sheet used to end here.',
     },
@@ -70,7 +71,7 @@ export const en = {
       day: 39,
       title: 'Now it feeds itself.',
       text: 'The first thirty-nine days are free. Without a keeper the ink stops here.',
-      kept: 'The free days end here. The ink goes on, kept by {name}.',
+      kept: 'The free days end here. The ink goes on, kept by {name}. The demo has wound these days forward.',
     },
     wait: {
       day: 69,
@@ -136,6 +137,10 @@ export const en = {
     kept: 'Kept by {by}',
     waking: 'Being woken for {by}',
     yours: 'Yours',
+    taken: 'taken',
+    heldKept: 'Taken. Kept by {by}.',
+    heldWaking: 'Taken. Being woken for {by}.',
+    showFree: 'Show one that is free',
     bar: '5 mm',
   },
   adopt: {
@@ -163,7 +168,7 @@ export const en = {
       pay: 'The card was declined. Nothing was charged and the seed is still yours to take.',
     },
     doneTitle: 'It is in your care.',
-    done: 'Drawer {id}, {latin}. The label says {name}. We were growing this one before you came, and your sheet has just caught up with it: day {day}.',
+    done: 'Drawer {id}, {latin}. The label says {name}. This is a demo, so your sheet has been wound forward to day {day}. In a real bank it would grow along with the plant.',
     doneGift: 'Drawer {id}, {latin}. The label says {name}, and the first letter goes to {to}.',
     see: 'See your sheet',
     more: 'Look after another one',

@@ -1,6 +1,7 @@
 import { ACCESSIONS, FIRST } from '../content/accessions';
 import type { Content } from '../content/en';
 import { numeral } from '../drawing/numerals';
+import far from '../content/far.json' with { type: 'json' };
 import keep from '../content/keep.json' with { type: 'json' };
 import layers from '../content/layers.json' with { type: 'json' };
 import { type ActId, ORDER } from '../motion/acts';
@@ -90,10 +91,12 @@ const LENGTH: Record<ActId, number> = {
 
 /**
  * The first seed as the lens will see it, so that there is something to look at from the first paint. Somebody who
- * has chosen another one gets that one. Written with scripts/stills.mjs poses.
+ * has chosen another one gets that one. Written with scripts/stills.mjs poses. Until the file has come there are its
+ * forty pixels, and those are in the page itself.
  */
+const distant = (id: keyof typeof far): string => `url(data:image/webp;base64,${far[id]})`;
 const pose = (root: string): string =>
-  `<picture class="pose" aria-hidden="true"><source media="(max-aspect-ratio: 1/1)" srcset="${root}img/pose-${FIRST.id}-t.webp"><img src="${root}img/pose-${FIRST.id}-w.webp" width="760" height="760" alt="" fetchpriority="high"></picture><script>onclick=function(e){if(e.target.closest('.warm'))document.documentElement.classList.add('warming')};(function(n,p){if(n&&n!=='${FIRST.id}'){p=document.querySelector('.pose');p.children[0].srcset=p.children[0].srcset.replace('${FIRST.id}',n);p.children[1].src=p.children[1].getAttribute('src').replace('${FIRST.id}',n)}})(document.documentElement.dataset.no)</script>`;
+  `<div class="pose" aria-hidden="true"><i style="background-image:${distant(FIRST.id as keyof typeof far)}"></i><picture><source media="(max-aspect-ratio: 1/1)" srcset="${root}img/pose-${FIRST.id}-t.webp"><img src="${root}img/pose-${FIRST.id}-w.webp" width="760" height="760" alt="" fetchpriority="high" onload="this.closest('.pose').classList.add('near')"></picture></div><script>onclick=function(e){if(e.target.closest('.warm'))document.documentElement.classList.add('warming')};(function(n,p){if(n&&n!=='${FIRST.id}'){p=document.querySelector('.pose');p.children[0].style.backgroundImage='url(data:image/webp;base64,'+${JSON.stringify(far).replaceAll('"', "'")}[n]+')';p=p.children[1];p.children[0].srcset=p.children[0].srcset.replace('${FIRST.id}',n);p.children[1].src=p.children[1].getAttribute('src').replace('${FIRST.id}',n)}})(document.documentElement.dataset.no)</script>`;
 
 function act({ t, root }: Context, id: ActId): string {
   const a = t.acts[id];
@@ -103,8 +106,8 @@ function act({ t, root }: Context, id: ActId): string {
     const s = t.species[FIRST.seed];
     return `${open}<div class="say"><h1>${put(t.acts.seed.title, { year: `<span class="year" data-live><b class="vh"><i>${FIRST.year}</i></b>${numeral(FIRST.year)}</span>` })}</h1>
 <p class="lead"${turns(t.acts.seed.text, t.acts.seed.kept)}>${t.acts.seed.text}</p>
-<p class="go">${seal(FILES.adopt, t.care)}</p>
-<p class="tied"><a href="#leaf"><span>${t.acts.seed.keeper}</span><b data-live class="owner"></b><span data-live class="since" data-text="${t.acts.seed.since}"></span><em data-live class="grown" data-text="${t.acts.seed.see}"></em><i aria-hidden="true"></i></a></p><p class="hint"><b class="heat" aria-hidden="true">−18 °C</b> <button type="button" class="plain warm">${t.acts.seed.turn}</button></p></div>
+<p class="go">${seal(FILES.adopt, t.care)}</p>${held(t)}
+<p class="tied"><a href="#leaf"><span>${t.acts.seed.keeper}</span><b data-live class="owner"></b><span data-live class="since" data-text="${t.acts.seed.since}"></span><em data-live class="grown" data-text="${t.acts.seed.see}"></em><i aria-hidden="true"></i></a></p><p class="hint"><b class="heat" aria-hidden="true"><s>−</s><span>18 °C</span></b> <button type="button" class="plain warm">${t.acts.seed.turn}</button></p></div>
 ${pose(root)}<div class="cold" aria-hidden="true"><i></i><i></i><i></i></div>
 <button type="button" class="hand" aria-label="${t.acts.seed.turnLabel}"></button>
 <div class="tag"><p class="latin" lang="la" data-f="latin">${FIRST.latin}</p>
@@ -120,7 +123,7 @@ ${pose(root)}<div class="cold" aria-hidden="true"><i></i><i></i><i></i></div>
       ? `<button type="button" class="bud" aria-label="${t.acts.flower.budLabel}"></button>`
       : '';
   // the invitation stands where the ink ends, and nowhere else between the first screen and the drawer
-  const go = id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>` : '';
+  const go = id === 'today' ? `<p class="go">${seal(FILES.adopt, t.care)}</p>${held(t)}` : '';
   const passed = 'passed' in a;
   const kept = 'kept' in a && id === 'leaf' ? turns(a.text, a.kept) : '';
   const told = passed
@@ -180,6 +183,10 @@ const cabinet = (nobody: string): string =>
 const turns = (before: string, after: string): string =>
   ` data-live data-text="${before}" data-kept="${after}"`;
 
+/** Said instead of the offer when somebody else has this seed, with a way to one that is free. */
+const held = ({ catalogue: c }: Content): string =>
+  `<div class="held"><p class="who" data-live data-kept="${c.heldKept}" data-busy="${c.heldWaking}"></p><p><button type="button" class="plain free">${c.showFree}</button></p></div>`;
+
 /** The sheet ends at the vault wall: one drawer is still open. */
 function closing({ t }: Context): string {
   const a = t.acts.again;
@@ -187,6 +194,7 @@ function closing({ t }: Context): string {
 <div class="asks"><h2>${a.ask}</h2><label for="drawer-name">${a.name}</label><input id="drawer-name" name="name" maxlength="18" autocomplete="off" aria-describedby="drawer-hint drawer-name-error"><p class="small" id="drawer-hint">${a.hint}</p><p class="error" id="drawer-name-error" role="alert" data-live></p>
 <button type="submit" class="seal"><i aria-hidden="true"></i><span>${a.close}</span></button></div>
 <div class="rests" tabindex="-1" hidden><h2>${a.shutTitle}</h2><p class="shut-line" data-live data-text="${a.shut}"></p><p class="after">${seal(FILES.adopt, t.care)}</p><p><button type="button" class="plain rename">${a.rename}</button></p></div>
+<div class="others"><h2>${a.keptTitle}</h2>${held(t)}</div>
 <div class="keeps"><h2>${a.keptTitle}</h2><p class="shut-line" data-live data-text="${a.kept}"></p><p>${seal(FILES.letters, a.letters)}</p><p><a class="plain" href="${FILES.catalogue}">${a.more}</a></p></div></form></section>`;
 }
 
@@ -196,10 +204,10 @@ const BENCH: readonly (readonly [number, number])[] = [
   [37, 33],
   [63, 2],
   [88, 0],
-  [27, 52],
+  [23, 53],
   [62, 35],
   [87, 38],
-  [45, 50],
+  [46, 51],
   [11, 68],
   [67, 59],
   [41, 75],
@@ -229,7 +237,7 @@ const adopt = ({ t, root }: Context): string => {
   return `<section class="page care"><div class="words"><h1>${f.title}</h1><p class="lead">${f.text}</p>
 <form class="adopt" novalidate data-errors="${JSON.stringify(errors).replaceAll('"', '&quot;')}">
 <img class="chosen" src="${root}img/seed-${FIRST.seed}.webp" width="720" height="720" alt="">
-${field('seed', f.seed, `<select id="seed" name="seed" aria-describedby="seed-error">${ACCESSIONS.map((a) => `<option value="${a.id}">${a.id}, ${t.species[a.seed].name}</option>`).join('')}</select>`)}
+${field('seed', f.seed, `<select id="seed" name="seed" aria-describedby="seed-error">${ACCESSIONS.map((a) => `<option value="${a.id}">${a.id}, ${t.species[a.seed].name}${a.state === 'free' ? '' : `, ${t.catalogue.taken}`}</option>`).join('')}</select>`)}
 ${field('name', f.name, '<input id="name" name="name" maxlength="18" autocomplete="off" required aria-describedby="name-hint name-error">', f.nameHint)}
 ${field('mail', f.mail, '<input id="mail" name="mail" type="email" autocomplete="email" inputmode="email" required aria-describedby="mail-hint mail-error">', f.mailHint)}
 <label class="check"><input type="checkbox" id="gift" name="gift"><span>${f.gift}</span></label>
@@ -287,21 +295,29 @@ const footer = ({ t, page }: Context): string => {
  * And somebody who keeps this seed never sees the offer to take it, not even for one frame.
  */
 const LANGUAGE = `(function(){var d=document.documentElement;d.classList.add('js');var k='dormant:lang',s,c;try{s=localStorage;c=s.getItem(k)}catch(e){return}
-try{var n=new URLSearchParams(location.search).get('no')||JSON.parse(s.getItem('dormant:no')||'""')||'${FIRST.id}';if(/^(${ACCESSIONS.map((a) => a.id).join('|')})$/.test(n))d.dataset.no=n;if(sessionStorage.getItem('dormant:lifted')==='true')d.classList.add('lifted');if((JSON.parse(s.getItem('dormant:care')||'{}')||{})[n]&&d.dataset.page!=='lost')d.classList.add('kept')}catch(e){}
+try{var n=new URLSearchParams(location.search).get('no')||JSON.parse(s.getItem('dormant:no')||'""')||'${FIRST.id}';if(/^(${ACCESSIONS.map((a) => a.id).join('|')})$/.test(n))d.dataset.no=n;if(sessionStorage.getItem('dormant:lifted')==='true')d.classList.add('lifted');if((JSON.parse(s.getItem('dormant:care')||'{}')||{})[n]){if(d.dataset.page!=='lost')d.classList.add('kept')}else if(/^(${ACCESSIONS.filter(
+  (a) => a.state !== 'free',
+)
+  .map((a) => a.id)
+  .join('|')})$/.test(n))d.classList.add('taken')}catch(e){}
 if(!c&&d.lang==='en'&&d.dataset.page!=='lost'&&/^ru/i.test(navigator.language||'')&&!/[?&]lang=/.test(location.search)){try{s.setItem(k,'"ru"')}catch(e){}location.replace('ru/'+(location.pathname.split('/').pop()||'')+location.search+location.hash)}})()`;
 /**
  * Between pages: back to the first sheet the others are lifted off it, and any touch ends the move at once.
  * It has to be here, because the browser asks before the module has run.
  */
 const ARRIVE = `addEventListener('pagereveal',function(e){var v=e.viewTransition,c=document.documentElement.classList;if(!v)return;if(document.documentElement.dataset.page==='home')c.add('lift');try{if(sessionStorage.getItem('dormant:twin')==='true')c.add('twinned')}catch(x){}function end(){v.skipTransition()}function quiet(){}v.ready.catch(quiet);addEventListener('pointerdown',end,{once:true});addEventListener('wheel',end,{once:true,passive:true});v.finished.finally(function(){c.remove('lift','twinned');removeEventListener('pointerdown',end);removeEventListener('wheel',end)}).catch(quiet)})`;
-/** A page is fetched while the hand is still on its way to the link. */
-const AHEAD =
-  '{"prefetch":[{"where":{"selector_matches":".packet,.seal,.foot a,.bench a,.word"},"eagerness":"moderate"}]}';
+/** A page is fetched while the hand is still on its way to the link. Not in Safari: there it can hang half way. */
+const AHEAD = `if(!window.GestureEvent){var s=document.createElement('script');s.type='speculationrules';s.textContent='{"prefetch":[{"where":{"selector_matches":".packet,.seal,.foot a,.bench a,.word"},"eagerness":"moderate"}]}';document.head.append(s)}`;
+/** A picture the network has dropped is asked for once more, a second later. */
+const AGAIN = `addEventListener('error',function(e){var i=e.target;if(i.tagName!=='IMG'||i.again)return;i.again=1;setTimeout(function(){var p=i.parentNode;if(p&&p.tagName==='PICTURE')p.querySelectorAll('source').forEach(function(s){if(s.srcset)s.srcset+='?2'});if(i.src)i.src+='?2'},1000)},true)`;
 /**
  * GitHub Pages shows this file at any wrong address, however deep, so relative paths need a fixed start.
  * Under ru/ it is the English file too: the sheet stays blank until the Russian words are on it.
  */
 const BASE = `(function(){var d=document.documentElement,p=location.pathname,b=location.hostname.endsWith('github.io')?'/'+p.split('/')[1]+'/':'/';document.write('<base href="'+b+(d.lang==='ru'?'ru/':'')+'">');if(d.lang==='en'&&p.indexOf(b+'ru/')===0){d.classList.add('turning');setTimeout(function(){d.classList.remove('turning')},1800)}})()`;
+
+/** Messengers fetch the picture of a link by its full address. */
+const SITE = 'https://samandarmansurkhodjaev2713.github.io/dormant/';
 
 export function render(shell: string, t: Content, page: Page): string {
   const root = t.lang === 'ru' ? '../' : './';
@@ -309,10 +325,12 @@ export function render(shell: string, t: Content, page: Page): string {
   const title = page === 'home' ? t.title : page === 'lost' ? t.lost.doc : t[page].doc;
   const head = `<title>${title}</title>
 <meta name="description" content="${t.description}">
-<meta property="og:title" content="${title}"><meta property="og:description" content="${t.description}"><meta property="og:type" content="website">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${t.description}"><meta property="og:type" content="website"><meta property="og:locale" content="${t.lang === 'ru' ? 'ru_RU' : 'en_GB'}">
+<meta property="og:url" content="${SITE}${t.lang === 'ru' ? 'ru/' : ''}${page === 'home' ? '' : FILES[page].replace('./', '')}">
+<meta property="og:image" content="${SITE}img/cover-${t.lang}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${t.cover}">
+<meta name="twitter:card" content="summary_large_image">
 <link vite-ignore rel="alternate" hreflang="${t.other.lang}" href="${other(c) || './'}">
-<script>${LANGUAGE};${ARRIVE}</script>
-<script type="speculationrules">${AHEAD}</script>`;
+<script>${LANGUAGE};${ARRIVE};${AGAIN};${AHEAD}</script>`;
   const words = {
     locale: t.locale,
     inked: t.inked,

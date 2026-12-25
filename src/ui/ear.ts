@@ -6,12 +6,17 @@ import { one } from './dom';
 export function ear(sound: Sound): void {
   const button = one<HTMLButtonElement>('[data-sound]');
   const show = (on: boolean): void => button.setAttribute('aria-pressed', String(on));
+  let later = 0;
   button.addEventListener('click', () => {
-    const on = !sound.on;
+    const on = button.getAttribute('aria-pressed') !== 'true';
     show(on);
     write('sound', on);
-    sound.toggle(on);
-    if (on) sound.play('drip');
+    // to open the ear for the first time takes a computer a third of a second: the pen moves before that
+    clearTimeout(later);
+    later = window.setTimeout(() => {
+      sound.toggle(on);
+      if (on) sound.play('drip');
+    }, 30);
   });
   // the choice is kept, but a page may only make a sound after it has been touched
   if (read('sound', false)) {

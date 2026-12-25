@@ -15,11 +15,9 @@ const SIZES = [
 
 /** Every test fails on an error in the console, wherever it was looking. */
 const errors: string[] = [];
-/** WebKit reads ahead only over HTTPS and says so. The tests run over plain HTTP. */
-const plain = /Prefetch request denied: URL must be secure/;
 test.beforeEach(({ page }) => {
   errors.length = 0;
-  page.on('console', (m) => m.type() === 'error' && !plain.test(m.text()) && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
 });
 test.afterEach(() => expect(errors).toEqual([]));
@@ -310,6 +308,23 @@ test('another seed changes the label, the year and the plant', async ({ page, is
   await expect(latin).not.toHaveText(before ?? '');
 });
 
+test('a seed that is taken is not for sale, and leads to one that is free', async ({ page }) => {
+  await page.goto('./?no=02208');
+  await alive(page);
+  const first = page.locator('.act-seed');
+  await expect(first.locator('.go')).toBeHidden();
+  await expect(first.locator('.held .who')).toHaveText('Taken. Kept by M.O.');
+  // the form offers a free one instead of refusing this one at the end
+  await page.goto('./adopt.html');
+  await expect(page.locator('#seed')).toHaveValue('04417');
+  await expect(page.locator('#seed option[value="02208"]')).toHaveText(/taken/);
+  await page.goto('./?no=02208');
+  await alive(page);
+  await first.locator('.free').click();
+  await expect(first.locator('.go')).toBeVisible();
+  await expect(first.locator('.held')).toBeHidden();
+});
+
 test('an address that does not exist', async ({ page }) => {
   await page.goto('./404.html');
   await expect(page.locator('h1')).toHaveText('Nothing came up.');
@@ -490,4 +505,65 @@ test('the words of every scene are written once the scroll stops', async ({ page
     }, id);
     await expect(page.locator(`#${id}`)).toHaveClass(/\bon\b/, { timeout: 15_000 });
   }
+});
+
+test('wherever the hand stops there is something to read', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('./');
+  await alive(page);
+  const end = await page.evaluate(
+    () => (document.querySelector<HTMLElement>('.closing')?.offsetTop ?? 0) / innerHeight - 1,
+  );
+  const mute: string[] = [];
+  for (let at = 1.3; at < end; at += 0.37) {
+    await page.evaluate((s) => scrollTo(0, s * innerHeight), at);
+    await page
+      .locator('.act.on')
+      .waitFor({ state: 'attached', timeout: 5000 })
+      .catch(() => mute.push(at.toFixed(2)));
+  }
+  expect(mute).toEqual([]);
+});
+
+test('the button under the thermometer is pressed itself, not the seed behind it', async ({
+  page,
+}) => {
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 390, height: 664 },
+    { width: 360, height: 640 },
+    { width: 1440, height: 780 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const at of ['./?lang=en', './ru/']) {
+      await page.goto(at);
+      const missed = await page.locator('.warm').evaluate((button) => {
+        const r = button.getBoundingClientRect();
+        return [0.1, 0.5, 0.9].filter(
+          (k) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height * k) !== button,
+        );
+      });
+      expect(missed, `${at} ${size.width}x${size.height}`).toEqual([]);
+    }
+  }
+});
+
+test('a picture the server dropped comes with the second request', async ({ page }) => {
+  let asked = 0;
+  // a phone takes the tall picture
+  await page.route(/img\/packet3-[tw]\.webp/, (route) =>
+    ++asked === 1 ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  await page.goto('./catalogue.html?lang=en');
+  await page.locator('[data-menu]').click();
+  await expect
+    .poll(() =>
+      page
+        .locator('.layer img[src*="packet3-w"]')
+        .evaluate((i: HTMLImageElement) => i.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  expect(asked).toBeGreaterThan(1);
+  // the server is meant to fail here once, and the console says so
+  expect(errors.splice(0).filter((e) => !e.includes('503'))).toEqual([]);
 });

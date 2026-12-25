@@ -53,7 +53,9 @@ export function drawer(
     pull.setAttribute('aria-expanded', 'false');
     knock(false);
     // shut before it had moved at all, there is no slide to wait for
-    void Promise.allSettled(moving.getAnimations().map((a) => a.finished)).then(() => {
+    const home = Promise.allSettled(moving.getAnimations().map((a) => a.finished));
+    // a browser may put a movement off, but the page has to be free again
+    void Promise.race([home, new Promise((go) => setTimeout(go, 900))]).then(() => {
       if (box.classList.contains('out')) return;
       cover(false);
       if (box.open) box.close();

@@ -24,7 +24,6 @@ function slide(u: number): number {
  */
 export class Cabinet {
   private readonly box: HTMLElement;
-  private readonly wall: HTMLElement;
   private readonly card: HTMLElement;
   /** 0 is pulled out, 1 is home in the wall. */
   private at = 1;
@@ -36,14 +35,9 @@ export class Cabinet {
 
   constructor(from: ParentNode = document) {
     this.box = one('.cabinet', from);
-    this.wall = one('.wall', this.box);
     this.card = one('b', this.box);
     this.put(1);
     void document.fonts.load('italic 20px Flora', 'Аa').then(() => this.fit());
-    // the matrix is written in pixels of this wall
-    new ResizeObserver(() => {
-      if (!this.runs.length) this.pose(this.at);
-    }).observe(this.wall);
   }
 
   /** Asks for the pictures. Nothing is shown before it can be drawn in one frame. */
@@ -147,10 +141,13 @@ export class Cabinet {
   }
   private look(at: number): Keyframe[] {
     const far = keep.pull * at;
-    const bend = far / (keep.plane * keep.f * (this.wall.offsetWidth || 1));
+    // The tray goes with its front, at the scale of the front. A true lean needs perspective, and Safari on
+    // a Mac draws a leaning plane beside its place: the seeds hung in the air next to a shut drawer
+    const transform = `scale(${(keep.near / (keep.near + far)).toFixed(5)})`;
     return [
-      { transform: `matrix3d(1,0,0,0,0,1,0,${bend.toFixed(9)},0,0,1,0,0,0,0,1)` },
-      { transform: `scale(${(keep.near / (keep.near + far)).toFixed(5)})` },
+      // home in the wall there is nothing to see of it
+      { transform, opacity: String(Math.min(1, (1 - at) * 12)) },
+      { transform },
       { opacity: String(1 - at) },
       { opacity: String(Math.min(1, at * 1.3)) },
     ];

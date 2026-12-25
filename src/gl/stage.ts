@@ -157,6 +157,8 @@ export class Stage {
       powerPreference: 'high-performance',
     });
     this.renderer.autoClear = false;
+    // asking for the log of a shader stops the page until the card has answered
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.nursery = new Nursery(root, this.phone);
     this.small = new WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: LinearFilter });
     const part = new Vector2(1, 1);
@@ -190,7 +192,11 @@ export class Stage {
   async load(a: Accession): Promise<void> {
     const plant = await this.nursery.get(a);
     this.put(plant, a);
-    await Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.seed.warm()]);
+    await Promise.all([
+      this.renderer.compileAsync(this.scene, this.camera),
+      this.renderer.compileAsync(this.spread.scene, this.camera),
+      this.seed.warm(),
+    ]);
   }
   /** Gets the next plant ready while nothing else is happening. */
   prepare(a: Accession): void {

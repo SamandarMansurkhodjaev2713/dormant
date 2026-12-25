@@ -135,3 +135,25 @@ Somebody opened the live site cold, spun the wheel at once and pressed everythin
 ## Round 14. The other language, to the last word
 
 - **Localisation.** Returned: after a change of language the states of the seeds in the catalogue, "Free" and "Kept by", stayed in the old one, and so did the faults in the forms and the description of the pressed plant. All of them change now. A test asks every page for the other language, in both directions, and compares it word by word with the page opened in that language from the start.
+
+## Round 15. The first half of a second, and every stop
+
+- **Product.** Returned: a quarter of a second after the click the text stood alone and the place of the seed was empty. A tiny soft picture of the seed and a drop of wax travel inside the page, and the photograph lies down on them without blur.
+- **Product.** Returned: on a phone the scroll could stop between two scenes with nothing to read. When the hand has rested for a third of a second the nearest words that suit this ground come up. A test stops every third of a screen and looks for them.
+- **Typography.** Returned: under the ground small white text lay straight on the drawing of the soil. The soil gets darker and quieter round the words, with a soft edge, and the stones stay away from them.
+- **Usability.** Returned: whoever turned the wheel while the page was being led to the root lost the label of the seed and the link to another one. A hand on the page always wins now, and the label is back.
+- **Usability.** Returned: the sheet needed up to a third of a second to answer a press on the seed, because the card draws the thaw. The warmth of the hand is on the ice with the next picture, and the thaw follows. The sound button and small links answer in the same way.
+- **Reliability.** Returned: in Safari a press on "Русский" could be lost while the browser was reading another page ahead. Pages are read ahead only where it is reliable, and a page that does not come in five seconds is opened the usual way.
+- **Layout.** Returned: a refused form still grew by 31 px, and the links under it moved from under the finger. The fault has exactly the place of the hint.
+- **Frontend, Safari.** Returned: on its way the tray of the last drawer stood beside its own front, seeds and all, because Safari puts a leaning plane in the wrong place, whichever way the perspective is written. The tray goes at the scale of its front now, and no perspective is needed.
+- **Motion.** Returned: closing the menu held the page for 50 ms once, because a shader was finished only then. Every shader is ready before the first frame, and nobody asks the card for its log.
+- **Product.** Returned: a seed with a keeper was offered for eight euro. Its sheet says that it is taken and by whom, leads to a free one, and the free ones come first under "Another seed" and in the form.
+- **Product.** Returned: a seed chosen on the bench left an empty sheet for a second and a half. It travels from its place on the bench to the sheet and lies there until the lens is ready.
+- **Illustration.** Returned: on day 2 the seed with its thick root looked like a mushroom. The root is thinner, about as long as the seed, and its tip is in the frame.
+- **Illustration, phone.** Returned: on days 6 and 9 the stem broke off, and the seed lay on the words. The lens stands further back: the seed, the stem and the first leaves are one plant, above the words.
+- **UX writing.** Returned: "at its real speed" and then day 41 a second after the payment. The page says that the demo winds the days forward. The first drawn sheet explains ink and pencil.
+- **Layout.** Returned: at 1100 by 700 the first paragraph ran into the seed, and lines of text showed between the labels of the header. The paragraph is narrower, and the pages of text go under a strip of paper.
+- **Typography.** Returned: the minus was as long as a dash and the year stood apart from its full stop. Both are drawn tighter.
+- **Marketing.** Returned: a link in a messenger came without a picture. Each language has its own, with the frosted seed.
+- **QA, Safari on a phone.** Returned: "Warm the seed" lay under the box that catches the hand on the seed, so the press went elsewhere. The words lie above the box, and a test presses the button on four sizes.
+- **QA, network.** Returned: a picture the server had dropped with a 503 stayed missing. Pictures and the seed are asked for once more.
