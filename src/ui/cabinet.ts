@@ -171,6 +171,12 @@ export function complain(form: HTMLFormElement, id: string, text: string): void 
   if (text) input?.setAttribute('aria-invalid', 'true');
   else input?.removeAttribute('aria-invalid');
 }
+/** The language has changed under a fault that was already written. */
+export function retell(form: HTMLFormElement): void {
+  const errors = JSON.parse(form.dataset.errors ?? '{}') as Record<string, string>;
+  for (const e of all('.error:not(:empty)', form))
+    e.textContent = errors[e.id.replace(/-error$/, '')] ?? '';
+}
 export const clear = (form: HTMLFormElement): void => {
   form.classList.remove('cracked');
   for (const e of all('.error', form)) e.textContent = '';

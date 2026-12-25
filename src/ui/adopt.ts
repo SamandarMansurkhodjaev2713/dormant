@@ -2,7 +2,7 @@ import type { Sound } from '../audio/sound';
 import { type Accession, ACCESSIONS, accession } from '../content/accessions';
 import { care, choose, current, inkedDay, keep, release } from '../state/sheet';
 import { read } from '../state/store';
-import { Cabinet, clear, complain } from './cabinet';
+import { Cabinet, clear, complain, retell } from './cabinet';
 import { calm, one, put } from './dom';
 
 type Errors = Record<'seed' | 'name' | 'mail' | 'to' | 'pay', string>;
@@ -68,12 +68,14 @@ export function adopt(sound: Sound): () => void {
     }
     const label = one('span', send);
     const words = label.textContent;
+    const { lang } = document.documentElement;
     label.textContent = send.dataset.busy ?? '';
     send.setAttribute('aria-disabled', 'true');
     form.classList.add('busy');
     setTimeout(
       () => {
-        label.textContent = words;
+        // the language may have changed while the bank was thinking
+        if (document.documentElement.lang === lang) label.textContent = words;
         send.removeAttribute('aria-disabled');
         form.classList.remove('busy');
         if (field('decline').checked) {
@@ -131,6 +133,7 @@ export function adopt(sound: Sound): () => void {
   } else setTimeout(() => void cabinet.shut(false), calm.matches ? 0 : 420);
   return () => {
     describe();
+    retell(form);
     show();
     cabinet.name(field('name').value);
   };

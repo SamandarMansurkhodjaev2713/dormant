@@ -17,6 +17,7 @@ const fetchPage = (href: string): Promise<Document> => {
 
 const CARRIED = [
   'aria-label',
+  'alt',
   'src',
   'href',
   'hreflang',

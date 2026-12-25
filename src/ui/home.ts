@@ -6,7 +6,7 @@ import type { Input, Stage } from '../gl/stage';
 import { dateOf } from '../state/days';
 import { care, choose, current, firstDay, inkedDay } from '../state/sheet';
 import { read, write } from '../state/store';
-import { Cabinet, clear, complain } from './cabinet';
+import { Cabinet, clear, complain, retell } from './cabinet';
 import { all, calm, file, one, put, words } from './dom';
 import type { Place } from './pass';
 
@@ -660,6 +660,7 @@ export class Home {
   /** The language has changed: other words, of another length. */
   reword(): void {
     this.describe();
+    retell(one<HTMLFormElement>('.sign'));
     this.measure();
     this.wake();
   }

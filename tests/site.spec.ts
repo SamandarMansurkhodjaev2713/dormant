@@ -169,6 +169,45 @@ test('a double click does not shut the menu again', async ({ page }) => {
   await expect(page.locator('dialog.drawer')).toHaveAttribute('open');
 });
 
+/** Everything there is to read, hidden or not, without the two places that are always in the other language. */
+const read = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const body = document.body.cloneNode(true) as HTMLElement;
+    for (const e of body.querySelectorAll('script, style, svg, .labels, [data-lang], #spoken'))
+      e.remove();
+    const words = [...body.querySelectorAll('*')].flatMap((e) => [
+      ...[...e.childNodes].map((n) => (n.nodeType === 3 ? (n.nodeValue ?? '') : '')),
+      ...['aria-label', 'alt', 'placeholder'].map((n) => e.getAttribute(n) ?? ''),
+    ]);
+    return words
+      .map((w) => w.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
+  });
+
+for (const from of ['', 'ru/'])
+  test(`no word of ${from ? 'Russian' : 'English'} is left after the other language is asked for`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const to = from ? '' : 'ru/';
+    for (const path of ['catalogue.html', 'adopt.html', 'vault.html', 'letters.html', '']) {
+      await page.goto(`./${from}${path}`);
+      if (!path) await alive(page);
+      // the faults in the forms are words too
+      const form = page.locator('form:has(.error)');
+      if (await form.count()) await form.evaluate((f: HTMLFormElement) => f.requestSubmit());
+      await page.locator('[data-lang]').click();
+      await expect(page.locator('html')).toHaveAttribute('lang', from ? 'en' : 'ru');
+      const after = await read(page);
+      if (from) expect(after, path).not.toMatch(/[а-яё]/i);
+      await page.goto(`./${to}${path}`);
+      if (!path) await alive(page);
+      if (await form.count()) await form.evaluate((f: HTMLFormElement) => f.requestSubmit());
+      expect(after.split('\n'), path).toEqual((await read(page)).split('\n'));
+    }
+  });
+
 test('a change of language breaks no address', async ({ page }) => {
   test.setTimeout(120_000);
   const broken: string[] = [];

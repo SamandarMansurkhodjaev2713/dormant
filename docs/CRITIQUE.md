@@ -131,3 +131,7 @@ Somebody opened the live site cold, spun the wheel at once and pressed everythin
 - **Layout, phone.** Returned: after the drawer had been closed the way back to the sheet was below the fold. The picture of the drawer is lower now, and the button is on the same screen.
 - **Lighting.** Returned: the dark back of the drawer broke into steps like a map. Cold air stands in it, with a little grain, and the shadow is even.
 - **Accessibility.** Returned: with reduced motion in Safari the open menu could stay invisible for a moment, and the focus had nowhere to go. The rule that made everything short had also set everything in motion, visibility too. Only what is named moves now.
+
+## Round 14. The other language, to the last word
+
+- **Localisation.** Returned: after a change of language the states of the seeds in the catalogue, "Free" and "Kept by", stayed in the old one, and so did the faults in the forms and the description of the pressed plant. All of them change now. A test asks every page for the other language, in both directions, and compares it word by word with the page opened in that language from the start.
